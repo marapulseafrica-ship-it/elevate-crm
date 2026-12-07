@@ -11,6 +11,7 @@ import { Plus, Pencil, Trash2, X, ImagePlus, UtensilsCrossed, ToggleLeft, Toggle
 import type { MenuCategory, MenuItem } from "@/types/database";
 
 interface Props {
+  currency?: string;
   restaurantId: string;
   initialCategories: MenuCategory[];
   initialItems: MenuItem[];
@@ -29,7 +30,7 @@ const emptyForm = (): ItemForm => ({
   name: "", description: "", price: "", category_id: "", is_available: true, image_url: ""
 });
 
-export function MenuItemsTab({ restaurantId, initialCategories, initialItems }: Props) {
+export function MenuItemsTab({ currency = "ZMW", restaurantId, initialCategories, initialItems }: Props) {
   const supabase = createClient();
   const [categories, setCategories] = useState<MenuCategory[]>(initialCategories);
   const [items, setItems] = useState<MenuItem[]>(initialItems);
@@ -192,7 +193,7 @@ export function MenuItemsTab({ restaurantId, initialCategories, initialItems }: 
             <div key={group.id}>
               <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">{group.name}</h4>
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                {group.items.map((item) => <ItemCard key={item.id} item={item} onEdit={openEdit} onDelete={deleteItem} onToggle={toggleAvailable} />)}
+                {group.items.map((item) => <ItemCard key={item.id} currency={currency} item={item} onEdit={openEdit} onDelete={deleteItem} onToggle={toggleAvailable} />)}
               </div>
             </div>
           ))}
@@ -200,7 +201,7 @@ export function MenuItemsTab({ restaurantId, initialCategories, initialItems }: 
             <div>
               <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Uncategorised</h4>
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                {uncategorised.map((item) => <ItemCard key={item.id} item={item} onEdit={openEdit} onDelete={deleteItem} onToggle={toggleAvailable} />)}
+                {uncategorised.map((item) => <ItemCard key={item.id} currency={currency} item={item} onEdit={openEdit} onDelete={deleteItem} onToggle={toggleAvailable} />)}
               </div>
             </div>
           )}
@@ -250,7 +251,7 @@ export function MenuItemsTab({ restaurantId, initialCategories, initialItems }: 
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label htmlFor="item-price" className="text-sm">Price (ZMW) *</Label>
+                  <Label htmlFor="item-price" className="text-sm">Price ({currency}) *</Label>
                   <Input id="item-price" type="number" min="0" step="0.01" value={form.price} onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))} placeholder="0.00" className="mt-1" />
                 </div>
                 <div>
@@ -287,7 +288,8 @@ export function MenuItemsTab({ restaurantId, initialCategories, initialItems }: 
   );
 }
 
-function ItemCard({ item, onEdit, onDelete, onToggle }: {
+function ItemCard({ currency = "ZMW", item, onEdit, onDelete, onToggle }: {
+  currency?: string;
   item: MenuItem;
   onEdit: (i: MenuItem) => void;
   onDelete: (id: string) => void;
@@ -307,7 +309,7 @@ function ItemCard({ item, onEdit, onDelete, onToggle }: {
           <div className="flex-1 min-w-0">
             <p className="font-semibold text-sm text-slate-900 truncate">{item.name}</p>
             {item.description && <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">{item.description}</p>}
-            <p className="text-orange-600 font-bold text-sm mt-1">ZMW {item.price.toFixed(2)}</p>
+            <p className="text-orange-600 font-bold text-sm mt-1">{currency} {item.price.toFixed(2)}</p>
           </div>
           <Badge variant={item.is_available ? "active" : "outline"} className="text-xs flex-shrink-0">
             {item.is_available ? "On" : "Off"}

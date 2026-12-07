@@ -1,3 +1,4 @@
+import { currencyFor } from "@/lib/countries";
 import { Header } from "@/components/dashboard/header";
 import { getCurrentRestaurant } from "@/lib/queries/restaurant";
 import { createClient } from "@/lib/supabase/server";
@@ -54,6 +55,7 @@ export default async function MenuPage() {
       />
       <div className="p-4 md:p-6">
         <MenuPageTabs
+          currency={currencyFor(restaurant.country)}
           restaurantId={restaurant.id}
           initialCategories={categories}
           initialItems={items}

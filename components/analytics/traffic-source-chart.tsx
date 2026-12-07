@@ -8,6 +8,7 @@ import type { VisitSourceDay, CampaignCustomerToday } from "@/lib/queries/analyt
 import { format, parseISO } from "date-fns";
 
 interface Props {
+  currency?: string;
   trend: VisitSourceDay[];
   todayCustomers: CampaignCustomerToday[];
   todayTotal: number;
@@ -18,6 +19,7 @@ interface Props {
 }
 
 export function TrafficSourceChart({
+  currency = "ZMW",
   trend,
   todayCustomers,
   todayTotal,
@@ -73,15 +75,15 @@ export function TrafficSourceChart({
         <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide mb-3">Revenue — Last 30 Days</h3>
         <div className="grid grid-cols-3 gap-4">
           <Card className="p-5 bg-white text-center">
-            <div className="text-2xl font-bold text-slate-800">ZMW {grandRevTotal.toFixed(0)}</div>
+            <div className="text-2xl font-bold text-slate-800">{currency} {grandRevTotal.toFixed(0)}</div>
             <div className="text-xs text-slate-500 mt-1">Total Revenue</div>
           </Card>
           <Card className="p-5 bg-white text-center">
-            <div className="text-2xl font-bold text-emerald-600">ZMW {totalCampaignRev.toFixed(0)}</div>
+            <div className="text-2xl font-bold text-emerald-600">{currency} {totalCampaignRev.toFixed(0)}</div>
             <div className="text-xs text-emerald-600 mt-1">Campaign · {pct(totalCampaignRev, grandRevTotal)}</div>
           </Card>
           <Card className="p-5 bg-white text-center">
-            <div className="text-2xl font-bold text-blue-600">ZMW {totalOrganicRev.toFixed(0)}</div>
+            <div className="text-2xl font-bold text-blue-600">{currency} {totalOrganicRev.toFixed(0)}</div>
             <div className="text-xs text-blue-600 mt-1">Organic · {pct(totalOrganicRev, grandRevTotal)}</div>
           </Card>
         </div>
@@ -109,7 +111,7 @@ export function TrafficSourceChart({
 
       {/* Revenue chart */}
       <Card className="p-6 bg-white">
-        <h3 className="text-base font-semibold mb-4">Campaign vs Organic Revenue (ZMW)</h3>
+        <h3 className="text-base font-semibold mb-4">Campaign vs Organic Revenue ({currency})</h3>
         {revenueData.length === 0 ? (
           <div className="h-48 flex items-center justify-center text-sm text-slate-400">No revenue data yet</div>
         ) : (
@@ -120,7 +122,7 @@ export function TrafficSourceChart({
               <YAxis tick={{ fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}`} />
               <Tooltip
                 contentStyle={{ borderRadius: 8, border: "1px solid #e2e8f0", fontSize: 13 }}
-                formatter={(v: number) => [`ZMW ${Number(v).toFixed(2)}`, undefined]}
+                formatter={(v: number) => [`${currency} ${Number(v).toFixed(2)}`, undefined]}
                 cursor={{ fill: "#f8fafc" }}
               />
               <Legend wrapperStyle={{ fontSize: 12, paddingTop: 12 }} />
@@ -138,7 +140,7 @@ export function TrafficSourceChart({
           <p className="text-xs text-slate-500 mt-0.5">
             {todayTotal} visit{todayTotal !== 1 ? "s" : ""} today — {todayCampaign} campaign, {todayOrganic} organic
             {(todayCampaignRevenue + todayOrganicRevenue) > 0 && (
-              <> · ZMW {(todayCampaignRevenue + todayOrganicRevenue).toFixed(2)} total revenue</>
+              <> · {currency} {(todayCampaignRevenue + todayOrganicRevenue).toFixed(2)} total revenue</>
             )}
           </p>
         </div>
@@ -147,11 +149,11 @@ export function TrafficSourceChart({
         {(todayCampaignRevenue + todayOrganicRevenue) > 0 && (
           <div className="grid grid-cols-2 divide-x border-b">
             <div className="px-6 py-4 text-center">
-              <div className="text-xl font-bold text-emerald-600">ZMW {todayCampaignRevenue.toFixed(2)}</div>
+              <div className="text-xl font-bold text-emerald-600">{currency} {todayCampaignRevenue.toFixed(2)}</div>
               <div className="text-xs text-slate-500 mt-0.5">Campaign Revenue Today</div>
             </div>
             <div className="px-6 py-4 text-center">
-              <div className="text-xl font-bold text-blue-600">ZMW {todayOrganicRevenue.toFixed(2)}</div>
+              <div className="text-xl font-bold text-blue-600">{currency} {todayOrganicRevenue.toFixed(2)}</div>
               <div className="text-xs text-slate-500 mt-0.5">Organic Revenue Today</div>
             </div>
           </div>

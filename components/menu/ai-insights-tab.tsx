@@ -20,10 +20,11 @@ interface InsightsData {
 }
 
 interface Props {
+  currency?: string;
   restaurantId: string;
 }
 
-export function AiInsightsTab({ restaurantId }: Props) {
+export function AiInsightsTab({ currency = "ZMW", restaurantId }: Props) {
   const [data, setData] = useState<InsightsData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -106,7 +107,7 @@ export function AiInsightsTab({ restaurantId }: Props) {
                     </div>
                     <div className="text-right flex-shrink-0">
                       <p className="text-xs font-semibold text-slate-700">×{item.total_quantity}</p>
-                      <p className="text-xs text-slate-400">ZMW {Number(item.total_revenue).toFixed(0)}</p>
+                      <p className="text-xs text-slate-400">{currency} {Number(item.total_revenue).toFixed(0)}</p>
                     </div>
                   </div>
                 ))}

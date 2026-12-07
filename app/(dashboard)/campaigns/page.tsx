@@ -1,3 +1,4 @@
+import { currencyFor } from "@/lib/countries";
 import { Header } from "@/components/dashboard/header";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +16,7 @@ import { AiTimingCard } from "@/components/campaigns/ai-timing-card";
 
 export default async function CampaignsPage() {
   const restaurant = (await getCurrentRestaurant())!;
+  const currency = currencyFor(restaurant.country);
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -190,7 +192,7 @@ export default async function CampaignsPage() {
                     </td>
                     <td className="px-6 py-4 text-sm">
                       {attr?.attributed_revenue
-                        ? <span className="font-semibold text-emerald-700">ZMW {Number(attr.attributed_revenue).toFixed(2)}</span>
+                        ? <span className="font-semibold text-emerald-700">{currency} {Number(attr.attributed_revenue).toFixed(2)}</span>
                         : <span className="text-slate-400">—</span>}
                     </td>
                     <td className="px-6 py-4">

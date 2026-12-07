@@ -11,6 +11,7 @@ import { formatDistanceToNow } from "date-fns";
 import type { MenuPromotion, MenuItem } from "@/types/database";
 
 interface Props {
+  currency?: string;
   restaurantId: string;
   initialPromotions: MenuPromotion[];
   initialMenuItems?: MenuItem[];
@@ -36,7 +37,7 @@ const emptyForm = (): PromoForm => ({
   title: "", discount_type: "percent", discount_value: "", eligible_segment: "all", expires_at: "", applicable_items: []
 });
 
-export function PromotionsTab({ restaurantId, initialPromotions, initialMenuItems = [] }: Props) {
+export function PromotionsTab({ currency = "ZMW", restaurantId, initialPromotions, initialMenuItems = [] }: Props) {
   const supabase = createClient();
   const [promotions, setPromotions] = useState<MenuPromotion[]>(initialPromotions);
   const [menuItems, setMenuItems] = useState<MenuItem[]>(initialMenuItems);
@@ -142,7 +143,7 @@ export function PromotionsTab({ restaurantId, initialPromotions, initialMenuItem
           </div>
           <div className="space-y-3">
             {pending.map((p) => (
-              <PromoCard key={p.id} promo={p} onToggle={toggleActive} onDelete={deletePromo} onUpdateDiscount={updateDiscount} menuItems={menuItems} onUpdateItems={updateApplicableItems} />
+              <PromoCard key={p.id} currency={currency} promo={p} onToggle={toggleActive} onDelete={deletePromo} onUpdateDiscount={updateDiscount} menuItems={menuItems} onUpdateItems={updateApplicableItems} />
             ))}
           </div>
         </div>
@@ -157,7 +158,7 @@ export function PromotionsTab({ restaurantId, initialPromotions, initialMenuItem
           </div>
           <div className="space-y-3">
             {active.map((p) => (
-              <PromoCard key={p.id} promo={p} onToggle={toggleActive} onDelete={deletePromo} onUpdateDiscount={updateDiscount} menuItems={menuItems} onUpdateItems={updateApplicableItems} />
+              <PromoCard key={p.id} currency={currency} promo={p} onToggle={toggleActive} onDelete={deletePromo} onUpdateDiscount={updateDiscount} menuItems={menuItems} onUpdateItems={updateApplicableItems} />
             ))}
           </div>
         </div>
@@ -188,7 +189,7 @@ export function PromotionsTab({ restaurantId, initialPromotions, initialMenuItem
                   <Label className="text-sm">Type</Label>
                   <select value={form.discount_type} onChange={(e) => setForm((f) => ({ ...f, discount_type: e.target.value as "percent" | "fixed" }))} className="mt-1 w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400">
                     <option value="percent">Percent (%)</option>
-                    <option value="fixed">Fixed (ZMW)</option>
+                    <option value="fixed">Fixed ({currency})</option>
                   </select>
                 </div>
                 <div>
@@ -238,7 +239,7 @@ export function PromotionsTab({ restaurantId, initialPromotions, initialMenuItem
                             {checked && <Check className="w-2.5 h-2.5 text-white" />}
                           </div>
                           <span className="text-sm text-slate-700 flex-1">{item.name}</span>
-                          <span className="text-xs text-slate-400">ZMW {item.price.toFixed(2)}</span>
+                          <span className="text-xs text-slate-400">{currency} {item.price.toFixed(2)}</span>
                         </button>
                       );
                     })}
@@ -265,7 +266,8 @@ export function PromotionsTab({ restaurantId, initialPromotions, initialMenuItem
   );
 }
 
-function PromoCard({ promo, onToggle, onDelete, onUpdateDiscount, menuItems, onUpdateItems }: {
+function PromoCard({ currency = "ZMW", promo, onToggle, onDelete, onUpdateDiscount, menuItems, onUpdateItems }: {
+  currency?: string;
   promo: MenuPromotion;
   onToggle: (p: MenuPromotion) => void;
   onDelete: (id: string) => void;
@@ -303,7 +305,7 @@ function PromoCard({ promo, onToggle, onDelete, onUpdateDiscount, menuItems, onU
                 className="border rounded px-2 py-1 text-xs focus:outline-none"
               >
                 <option value="percent">%</option>
-                <option value="fixed">ZMW</option>
+                <option value="fixed">{currency}</option>
               </select>
               <input
                 type="number"
@@ -337,7 +339,7 @@ function PromoCard({ promo, onToggle, onDelete, onUpdateDiscount, menuItems, onU
                   onClick={() => setEditingDiscount(true)}
                   className="text-orange-600 font-bold text-sm hover:underline"
                 >
-                  {promo.discount_type === "percent" ? `${promo.discount_value}% off` : `ZMW ${promo.discount_value} off`}
+                  {promo.discount_type === "percent" ? `${promo.discount_value}% off` : `${currency} ${promo.discount_value} off`}
                 </button>
               )}
               <span className="text-xs text-slate-500">· {segmentLabel[promo.eligible_segment] ?? promo.eligible_segment}</span>
@@ -404,7 +406,7 @@ function PromoCard({ promo, onToggle, onDelete, onUpdateDiscount, menuItems, onU
                         {checked && <Check className="w-2 h-2 text-white" />}
                       </div>
                       <span className="flex-1 text-slate-700">{item.name}</span>
-                      <span className="text-slate-400">ZMW {item.price.toFixed(2)}</span>
+                      <span className="text-slate-400">{currency} {item.price.toFixed(2)}</span>
                     </button>
                   );
                 })}

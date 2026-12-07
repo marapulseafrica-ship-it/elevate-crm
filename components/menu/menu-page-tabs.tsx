@@ -10,6 +10,7 @@ import { LockedFeature } from "@/components/billing/locked-feature";
 import type { MenuCategory, MenuItem, MenuPromotion } from "@/types/database";
 
 interface Props {
+  currency?: string;
   restaurantId: string;
   initialCategories: MenuCategory[];
   initialItems: MenuItem[];
@@ -18,7 +19,7 @@ interface Props {
   canAccessAi?: boolean;
 }
 
-export function MenuPageTabs({ restaurantId, initialCategories, initialItems, initialPromotions, pendingOrders, canAccessAi = true }: Props) {
+export function MenuPageTabs({ currency = "ZMW", restaurantId, initialCategories, initialItems, initialPromotions, pendingOrders, canAccessAi = true }: Props) {
   const [tab, setTab] = useState<"items" | "orders" | "promotions" | "feedback" | "ai">("items");
   const [pendingCount, setPendingCount] = useState(pendingOrders);
 
@@ -53,19 +54,20 @@ export function MenuPageTabs({ restaurantId, initialCategories, initialItems, in
 
       {tab === "items" && (
         <MenuItemsTab
+          currency={currency}
           restaurantId={restaurantId}
           initialCategories={initialCategories}
           initialItems={initialItems}
         />
       )}
-      {tab === "orders" && <OrdersTab restaurantId={restaurantId} onPendingCountChange={setPendingCount} />}
+      {tab === "orders" && <OrdersTab currency={currency} restaurantId={restaurantId} onPendingCountChange={setPendingCount} />}
       {tab === "promotions" && (
-        <PromotionsTab restaurantId={restaurantId} initialPromotions={initialPromotions} initialMenuItems={initialItems} />
+        <PromotionsTab currency={currency} restaurantId={restaurantId} initialPromotions={initialPromotions} initialMenuItems={initialItems} />
       )}
       {tab === "feedback" && <FeedbackTab restaurantId={restaurantId} />}
       {tab === "ai" && (
         canAccessAi
-          ? <AiInsightsTab restaurantId={restaurantId} />
+          ? <AiInsightsTab currency={currency} restaurantId={restaurantId} />
           : <LockedFeature feature="AI Food Insights" requiredPlan="Pro" />
       )}
     </div>

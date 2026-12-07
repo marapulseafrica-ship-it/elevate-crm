@@ -13,6 +13,8 @@ import { ProfilePictureUpload } from "@/components/settings/profile-picture-uplo
 import { NotificationSettingsForm } from "@/components/settings/notification-settings-form";
 import { SecuritySettingsForm } from "@/components/settings/security-settings-form";
 import { GoogleReviewForm } from "@/components/settings/google-review-form";
+import { CountryForm } from "@/components/settings/country-form";
+import { getCountry } from "@/lib/countries";
 
 export default async function SettingsPage() {
   const restaurant = (await getCurrentRestaurant())!;
@@ -45,10 +47,13 @@ export default async function SettingsPage() {
               <Link href="/billing">
                 <Badge variant="active" className="capitalize cursor-pointer hover:opacity-80 transition-opacity">{restaurant.subscription_tier}</Badge>
               </Link>
-              <span className="text-xs text-slate-500">{restaurant.country} · {restaurant.timezone}</span>
+              <span className="text-xs text-slate-500">{getCountry(restaurant.country).name} · {getCountry(restaurant.country).currency} · {restaurant.timezone}</span>
             </div>
           </div>
         </Card>
+
+        {/* Country & currency */}
+        <CountryForm restaurantId={restaurant.id} initialCountry={restaurant.country} />
 
         {/* Check-in QR Code */}
         <CheckinQrCard slug={restaurant.slug} restaurantName={restaurant.name} />

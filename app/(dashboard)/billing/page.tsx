@@ -8,6 +8,8 @@ import { PLANS, isSuperAdmin, type PlanTier } from "@/lib/plans";
 import { CheckCircle2, Clock } from "lucide-react";
 import { format } from "date-fns";
 import type { Payment } from "@/types/database";
+import { getUsdRate } from "@/lib/fx";
+import { getCountry, formatMoney } from "@/lib/countries";
 
 const supabaseAdmin = createAdmin(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -41,6 +43,8 @@ export default async function BillingPage() {
   ]);
 
   const pendingPayment = pendingPayments?.[0] ?? null;
+  const country = getCountry(restaurant.country);
+  const fx = await getUsdRate(country.code);
 
   return (
     <>
@@ -112,11 +116,13 @@ export default async function BillingPage() {
                   restaurantId={restaurant.id}
                   customerEmail={user?.email ?? ""}
                   customerName={restaurant.name}
+                  countryCode={country.code}
+                  usdRate={fx.rate}
                 />
               ))}
             </div>
             <p className="text-xs text-slate-400 mt-4 text-center">
-              Payments processed via Airtel Money · Reference your restaurant ID when sending
+              Payments processed via Airtel Money ({country.name}) · Prices shown in {country.currency} at today&apos;s rate: 1 USD = {formatMoney(fx.rate, country.currency, { decimals: country.currency === "UGX" ? 0 : 2 })}
             </p>
           </div>
         )}
@@ -145,7 +151,9 @@ export default async function BillingPage() {
                       </td>
                       <td className="px-6 py-4 text-sm font-medium capitalize">{p.plan}</td>
                       <td className="px-6 py-4 text-sm">
-                        {(p as any).amount_zmw ? `ZMW ${Number((p as any).amount_zmw).toFixed(2)}` : `$${p.amount_usd}`}
+                        {(p as any).amount_local
+                          ? formatMoney((p as any).amount_local, p.currency)
+                          : (p as any).amount_zmw ? formatMoney((p as any).amount_zmw, "ZMW") : `$${p.amount_usd}`}
                       </td>
                       <td className="px-6 py-4 text-sm text-slate-600 capitalize">
                         {p.payment_method?.replace(/_/g, " ") ?? "Airtel Money"}

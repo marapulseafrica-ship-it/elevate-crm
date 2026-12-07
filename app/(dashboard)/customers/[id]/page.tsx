@@ -1,3 +1,4 @@
+import { currencyFor } from "@/lib/countries";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Header } from "@/components/dashboard/header";
@@ -22,6 +23,7 @@ const segmentVariant: Record<string, string> = {
 
 export default async function CustomerProfilePage({ params }: Props) {
   const restaurant = (await getCurrentRestaurant())!;
+  const currency = currencyFor(restaurant.country);
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -80,12 +82,12 @@ export default async function CustomerProfilePage({ params }: Props) {
           </Card>
           <Card className="p-4 bg-white text-center">
             <TrendingUp className="w-5 h-5 text-orange-500 mx-auto mb-1" />
-            <p className="text-2xl font-bold text-slate-900">ZMW {totalSpent.toFixed(0)}</p>
+            <p className="text-2xl font-bold text-slate-900">{currency} {totalSpent.toFixed(0)}</p>
             <p className="text-xs text-slate-500">Total Spent</p>
           </Card>
           <Card className="p-4 bg-white text-center">
             <Star className="w-5 h-5 text-yellow-500 mx-auto mb-1" />
-            <p className="text-2xl font-bold text-slate-900">ZMW {avgSpend.toFixed(0)}</p>
+            <p className="text-2xl font-bold text-slate-900">{currency} {avgSpend.toFixed(0)}</p>
             <p className="text-xs text-slate-500">Avg Spend</p>
           </Card>
           <Card className="p-4 bg-white text-center">
@@ -135,7 +137,7 @@ export default async function CustomerProfilePage({ params }: Props) {
                       </p>
                     </div>
                     <div className="text-right flex-shrink-0">
-                      <p className="text-sm font-semibold text-orange-600">ZMW {o.total_amount.toFixed(2)}</p>
+                      <p className="text-sm font-semibold text-orange-600">{currency} {o.total_amount.toFixed(2)}</p>
                       <span className={`text-xs capitalize ${o.status === "completed" ? "text-green-600" : o.status === "cancelled" ? "text-slate-400" : "text-blue-600"}`}>
                         {o.status}
                       </span>

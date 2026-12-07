@@ -1,5 +1,6 @@
 "use client";
 
+import { formatMoney } from "@/lib/countries";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
@@ -12,6 +13,8 @@ interface Payment {
   plan: string;
   amount_usd: number;
   amount_zmw: number | null;
+  amount_local?: number | null;
+  currency?: string | null;
   flw_tx_ref: string;
   customer_tx_id: string | null;
   renewal_phone: string | null;
@@ -43,7 +46,7 @@ function PaymentRow({ payment, onApprove, onReject, busy }: {
       </td>
       <td className="px-4 py-3">
         <span className="text-sm font-mono">
-          {payment.amount_zmw ? `ZMW ${Number(payment.amount_zmw).toFixed(2)}` : `$${payment.amount_usd}`}
+          {payment.amount_local ? formatMoney(payment.amount_local, payment.currency ?? "ZMW") : payment.amount_zmw ? formatMoney(payment.amount_zmw, "ZMW") : `$${payment.amount_usd}`}
         </span>
       </td>
       <td className="px-4 py-3">

@@ -1,3 +1,4 @@
+import { currencyFor } from "@/lib/countries";
 import { Header } from "@/components/dashboard/header";
 import { AutoRefresh } from "@/components/dashboard/auto-refresh";
 import { StatCard } from "@/components/dashboard/stat-card";
@@ -17,6 +18,7 @@ import Link from "next/link";
 
 export default async function DashboardPage() {
   const restaurant = (await getCurrentRestaurant())!;
+  const currency = currencyFor(restaurant.country);
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -168,11 +170,11 @@ export default async function DashboardPage() {
           {(todayBreakdown.campaign_revenue + todayBreakdown.organic_revenue) > 0 && (
             <div className="grid grid-cols-2 gap-3 mb-4">
               <div className="p-3 rounded-lg bg-emerald-50 text-center">
-                <div className="text-lg font-bold text-emerald-700">ZMW {Number(todayBreakdown.campaign_revenue).toFixed(2)}</div>
+                <div className="text-lg font-bold text-emerald-700">{currency} {Number(todayBreakdown.campaign_revenue).toFixed(2)}</div>
                 <div className="text-xs text-emerald-600 mt-0.5">Campaign Revenue Today</div>
               </div>
               <div className="p-3 rounded-lg bg-blue-50 text-center">
-                <div className="text-lg font-bold text-blue-700">ZMW {Number(todayBreakdown.organic_revenue).toFixed(2)}</div>
+                <div className="text-lg font-bold text-blue-700">{currency} {Number(todayBreakdown.organic_revenue).toFixed(2)}</div>
                 <div className="text-xs text-blue-600 mt-0.5">Organic Revenue Today</div>
               </div>
             </div>

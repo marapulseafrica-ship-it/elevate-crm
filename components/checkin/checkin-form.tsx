@@ -192,13 +192,13 @@ export function CheckinForm({ restaurantName, logoUrl, apiKey, slug, locationEna
             <Input
               id="phone"
               type="tel"
-              placeholder="+260 97 000 0000"
+              placeholder="07XX XXX XXX"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               required
               autoComplete="tel"
             />
-            <p className="text-xs text-slate-400">Include your country code e.g. +260</p>
+            <p className="text-xs text-slate-400">Your local number is fine, e.g. 07XX XXX XXX</p>
           </div>
 
           <div className="space-y-1.5">

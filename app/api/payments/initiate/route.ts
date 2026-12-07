@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { PLANS, getMonthsForPlan, type PlanTier } from "@/lib/plans";
 import { sendEmail } from "@/lib/email";
+import { convertUsd } from "@/lib/fx";
+import { formatMoney } from "@/lib/countries";
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -11,10 +13,9 @@ const supabaseAdmin = createClient(
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? "https://elevate-crm-gamma.vercel.app";
 const ADMIN_URL = process.env.ADMIN_DASHBOARD_URL ?? "https://elevate-admin.vercel.app";
 const SUPER_ADMIN_EMAIL = process.env.NEXT_PUBLIC_SUPER_ADMIN_EMAIL ?? "danielkimara7@gmail.com";
-const ZMW_RATE = Number(process.env.NEXT_PUBLIC_ZMW_PER_USD ?? 27);
 
 export async function POST(req: NextRequest) {
-  const { plan, restaurantId, customerTxId, renewalPhone, consentGiven, amountZmw } = await req.json();
+  const { plan, restaurantId, customerTxId, renewalPhone, consentGiven } = await req.json();
 
   if (!plan || !restaurantId || !customerTxId) {
     return NextResponse.json({ error: "plan, restaurantId, and customerTxId are required" }, { status: 400 });
@@ -27,22 +28,26 @@ export async function POST(req: NextRequest) {
 
   const reference = `ELEV-${restaurantId.slice(0, 8).toUpperCase()}`;
   const priceUsd = parseFloat(planConfig.price.replace("$", ""));
-  const zmwAmount = amountZmw ?? priceUsd * ZMW_RATE;
-
-  // Get restaurant details for the email
+  // Get restaurant details (country decides the currency)
   const { data: restaurant } = await supabaseAdmin
     .from("restaurants")
-    .select("name, email")
+    .select("name, email, country")
     .eq("id", restaurantId)
     .single();
+
+  // Amount is always calculated here from today's live rate, never trusted from the browser
+  const fx = await convertUsd(priceUsd, restaurant?.country);
+  const amountLabel = formatMoney(fx.amount, fx.currency);
 
   // Insert pending payment record
   const { data: payment, error } = await supabaseAdmin.from("payments").insert({
     restaurant_id: restaurantId,
     plan,
     amount_usd: priceUsd,
-    amount_zmw: zmwAmount,
-    currency: "ZMW",
+    amount_zmw: fx.currency === "ZMW" ? fx.amount : null,
+    amount_local: fx.amount,
+    exchange_rate: fx.rate,
+    currency: fx.currency,
     payment_method: "mobilemoney_airtel",
     flw_tx_ref: `${reference}-${Date.now()}`,
     customer_tx_id: customerTxId,
@@ -68,7 +73,7 @@ export async function POST(req: NextRequest) {
         <table style="width:100%;font-size:14px;border-collapse:collapse;">
           <tr><td style="padding:8px 0;color:#64748b;border-bottom:1px solid #f1f5f9;">Restaurant</td><td style="padding:8px 0;font-weight:600;text-align:right;border-bottom:1px solid #f1f5f9;">${restaurant?.name ?? restaurantId}</td></tr>
           <tr><td style="padding:8px 0;color:#64748b;border-bottom:1px solid #f1f5f9;">Plan</td><td style="padding:8px 0;font-weight:600;text-align:right;border-bottom:1px solid #f1f5f9;text-transform:capitalize;">${planConfig.label} — ${planConfig.price} ${planConfig.priceNote}</td></tr>
-          <tr><td style="padding:8px 0;color:#64748b;border-bottom:1px solid #f1f5f9;">Amount (ZMW)</td><td style="padding:8px 0;font-weight:600;text-align:right;border-bottom:1px solid #f1f5f9;">ZMW ${zmwAmount.toFixed(2)}</td></tr>
+          <tr><td style="padding:8px 0;color:#64748b;border-bottom:1px solid #f1f5f9;">Amount (${fx.currency})</td><td style="padding:8px 0;font-weight:600;text-align:right;border-bottom:1px solid #f1f5f9;">${amountLabel}</td></tr>
           <tr><td style="padding:8px 0;color:#64748b;border-bottom:1px solid #f1f5f9;">Reference</td><td style="padding:8px 0;font-weight:600;text-align:right;border-bottom:1px solid #f1f5f9;font-family:monospace;">${reference}</td></tr>
           <tr><td style="padding:8px 0;color:#64748b;">Customer TX ID</td><td style="padding:8px 0;font-weight:600;text-align:right;font-family:monospace;">${customerTxId}</td></tr>
         </table>

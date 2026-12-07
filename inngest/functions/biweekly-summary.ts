@@ -1,3 +1,4 @@
+import { currencyFor } from "@/lib/countries";
 import { createClient } from "@supabase/supabase-js";
 import { inngest } from "../client";
 import { sendEmail } from "@/lib/email";
@@ -13,6 +14,7 @@ const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! });
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? "https://elevate-crm-gamma.vercel.app";
 
 async function processSingleRestaurant(restaurant: any) {
+  const currency = currencyFor(restaurant.country);
   const prefs = (restaurant.notification_preferences ?? {}) as Record<string, boolean>;
   if (prefs.notify_via_email === false) return;
 
@@ -45,8 +47,8 @@ async function processSingleRestaurant(restaurant: any) {
   const prompt = `You are a business advisor writing a bi-weekly summary email for ${restaurant.name}.
 
 Key numbers:
-- Revenue this period (last 15 days): ZMW ${totalNow.toFixed(2)}
-- Revenue previous period: ZMW ${totalPrev.toFixed(2)} (change: ${revChange}%)
+- Revenue this period (last 15 days): ${currency} ${totalNow.toFixed(2)}
+- Revenue previous period: ${currency} ${totalPrev.toFixed(2)} (change: ${revChange}%)
 - Top 3 selling items: ${top3 || "No data"}
 - At-risk customers (2+ visits, no visit in 15 days): ${atRiskCount}
 
@@ -73,7 +75,7 @@ Keep it direct, positive, and actionable. Address the owner as "you".`;
         <table style="width:100%;font-size:14px;">
           <tr>
             <td style="padding:4px 0;color:#64748b;">Revenue (this period)</td>
-            <td style="text-align:right;font-weight:700;color:#f97316;">ZMW ${totalNow.toFixed(2)}</td>
+            <td style="text-align:right;font-weight:700;color:#f97316;">${currency} ${totalNow.toFixed(2)}</td>
           </tr>
           <tr>
             <td style="padding:4px 0;color:#64748b;">vs previous period</td>
@@ -94,7 +96,7 @@ Keep it direct, positive, and actionable. Address the owner as "you".`;
     restaurant_id: restaurant.id,
     type: "daily_digest",
     title: "Bi-Weekly Summary Ready",
-    body: `Revenue: ZMW ${totalNow.toFixed(0)} · ${atRiskCount} at-risk customers`,
+    body: `Revenue: ${currency} ${totalNow.toFixed(0)} · ${atRiskCount} at-risk customers`,
     is_read: false,
   });
 }
@@ -105,7 +107,7 @@ export const biweeklySummary = inngest.createFunction(
     const restaurants = await step.run("get-restaurants", async () => {
       const { data } = await supabaseAdmin
         .from("restaurants")
-        .select("id, name, email, notification_preferences, subscription_tier")
+        .select("id, name, email, notification_preferences, subscription_tier, country")
         .eq("is_active", true)
         .in("subscription_tier", ["pro", "premium"]);
       return data ?? [];

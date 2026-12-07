@@ -4,19 +4,22 @@ import { useState } from "react";
 import { X, Copy, CheckCircle2, Loader2, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { PlanConfig } from "@/lib/plans";
+import { getCountry, formatMoney, roundForPayment } from "@/lib/countries";
 
 interface Props {
   plan: PlanConfig;
   restaurantId: string;
   onClose: () => void;
+  countryCode: string;
+  usdRate: number;
 }
 
-const ZMW_RATE = Number(process.env.NEXT_PUBLIC_ZMW_PER_USD ?? 27);
-const AIRTEL_NUMBER = process.env.NEXT_PUBLIC_AIRTEL_PAYMENT_NUMBER ?? "+260978350824";
-
-export function PaymentInstructionsModal({ plan, restaurantId, onClose }: Props) {
+export function PaymentInstructionsModal({ plan, restaurantId, onClose, countryCode, usdRate }: Props) {
+  const country = getCountry(countryCode);
+  const AIRTEL_NUMBER = country.airtelNumber;
   const priceUsd = parseFloat(plan.price.replace("$", ""));
-  const amountZmw = (priceUsd * ZMW_RATE).toLocaleString("en-ZM", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const localAmount = roundForPayment(priceUsd * usdRate, country.currency);
+  const amountLabel = formatMoney(localAmount, country.currency);
   const reference = `ELEV-${restaurantId.slice(0, 8).toUpperCase()}`;
 
   const [txId, setTxId] = useState("");
@@ -47,7 +50,6 @@ export function PaymentInstructionsModal({ plan, restaurantId, onClose }: Props)
           customerTxId: txId.trim(),
           renewalPhone: phone.trim() || null,
           consentGiven: consent,
-          amountZmw: priceUsd * ZMW_RATE,
         }),
       });
       const data = await res.json();
@@ -93,13 +95,14 @@ export function PaymentInstructionsModal({ plan, restaurantId, onClose }: Props)
             {/* Amount */}
             <div className="bg-slate-50 rounded-xl p-4 text-center">
               <p className="text-xs text-slate-500 uppercase font-semibold tracking-wide mb-1">Amount to send</p>
-              <p className="text-3xl font-bold text-slate-800">ZMW {amountZmw}</p>
+              <p className="text-3xl font-bold text-slate-800">{amountLabel}</p>
               <p className="text-xs text-slate-400 mt-1">{plan.price} {plan.priceNote}</p>
             </div>
 
             {/* Step 1 — Airtel number */}
+            {AIRTEL_NUMBER ? (
             <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Step 1 — Send via Airtel Money to</p>
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Step 1 — Send via Airtel Money ({country.name}) to</p>
               <div className="flex items-center justify-between bg-orange-50 border border-orange-200 rounded-lg px-4 py-3">
                 <div className="flex items-center gap-2">
                   <Phone className="w-4 h-4 text-orange-500" />
@@ -110,6 +113,11 @@ export function PaymentInstructionsModal({ plan, restaurantId, onClose }: Props)
                 </button>
               </div>
             </div>
+            ) : (
+              <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-lg px-4 py-3">
+                Airtel Money payments for {country.name} are being set up. Please contact ElevateAI support to complete your payment.
+              </div>
+            )}
 
             {/* Step 2 — Reference */}
             <div>
@@ -142,7 +150,7 @@ export function PaymentInstructionsModal({ plan, restaurantId, onClose }: Props)
                 type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                placeholder="e.g. +260978350824"
+                placeholder={`e.g. ${country.phoneExample}`}
                 className="w-full px-3 py-2.5 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
               />
             </div>

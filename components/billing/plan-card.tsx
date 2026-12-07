@@ -34,9 +34,11 @@ interface Props {
   restaurantId: string;
   customerEmail: string;
   customerName: string;
+  countryCode: string;
+  usdRate: number;
 }
 
-export function PlanCard({ plan, isCurrent, isExpired, restaurantId, customerEmail, customerName }: Props) {
+export function PlanCard({ plan, isCurrent, isExpired, restaurantId, customerEmail, customerName, countryCode, usdRate }: Props) {
   const [showModal, setShowModal] = useState(false);
 
   return (
@@ -98,6 +100,8 @@ export function PlanCard({ plan, isCurrent, isExpired, restaurantId, customerEma
         <PaymentInstructionsModal
           plan={plan}
           restaurantId={restaurantId}
+          countryCode={countryCode}
+          usdRate={usdRate}
           onClose={() => setShowModal(false)}
         />
       )}

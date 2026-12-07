@@ -1,3 +1,4 @@
+import { currencyFor } from "@/lib/countries";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { sendEmail } from "@/lib/email";
@@ -34,10 +35,11 @@ export async function POST(req: NextRequest) {
   // Resolve restaurant by slug
   const { data: restaurant } = await supabaseAdmin
     .from("restaurants")
-    .select("id, name, email, notification_preferences")
+    .select("id, name, email, notification_preferences, country")
     .eq("slug", slug)
     .eq("is_active", true)
     .single();
+  const currency = currencyFor(restaurant?.country);
 
   if (!restaurant) {
     return NextResponse.json({ success: false, error: "Restaurant not found" }, { status: 404 });
@@ -143,7 +145,7 @@ export async function POST(req: NextRequest) {
     restaurant_id: restaurant.id,
     type: "new_order",
     title: `New order — Table ${table_number.trim()}`,
-    body: `${customer_name.trim()} ordered: ${itemsSummary} · ZMW ${totalAmount.toFixed(2)}`,
+    body: `${customer_name.trim()} ordered: ${itemsSummary} · ${currency} ${totalAmount.toFixed(2)}`,
     is_read: false,
   });
 
@@ -151,7 +153,7 @@ export async function POST(req: NextRequest) {
   const prefs = (restaurant.notification_preferences ?? {}) as Record<string, boolean>;
   if (prefs.notify_via_email !== false && prefs.email_on_order !== false) {
     const itemsHtml = lineItems
-      .map((li) => `<tr><td style="padding:4px 8px;">${li.item_name}</td><td style="padding:4px 8px;text-align:center;">${li.quantity}</td><td style="padding:4px 8px;text-align:right;">ZMW ${li.subtotal.toFixed(2)}</td></tr>`)
+      .map((li) => `<tr><td style="padding:4px 8px;">${li.item_name}</td><td style="padding:4px 8px;text-align:center;">${li.quantity}</td><td style="padding:4px 8px;text-align:right;">${currency} ${li.subtotal.toFixed(2)}</td></tr>`)
       .join("");
     await sendEmail(
       restaurant.email,
@@ -168,7 +170,7 @@ export async function POST(req: NextRequest) {
           <tbody>${itemsHtml}</tbody>
           <tfoot><tr style="border-top:2px solid #e2e8f0;">
             <td colspan="2" style="padding:8px;font-weight:600;">Total</td>
-            <td style="padding:8px;text-align:right;font-weight:700;color:#f97316;">ZMW ${totalAmount.toFixed(2)}</td>
+            <td style="padding:8px;text-align:right;font-weight:700;color:#f97316;">${currency} ${totalAmount.toFixed(2)}</td>
           </tr></tfoot>
         </table>
         <div style="margin-top:20px;padding:12px 16px;background:#f8fafc;border-radius:8px;font-size:14px;">

@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { currencyFor } from "@/lib/countries";
 import { createClient } from "@/lib/supabase/server";
 import { getCampaignAttributedCustomers } from "@/lib/queries/campaigns";
 import { getCurrentRestaurant } from "@/lib/queries/restaurant";
@@ -14,6 +15,7 @@ import Link from "next/link";
 export default async function CampaignDetailPage({ params }: { params: { id: string } }) {
   const supabase = createClient();
   const restaurant = (await getCurrentRestaurant())!;
+  const currency = currencyFor(restaurant.country);
   const { data: { user } } = await supabase.auth.getUser();
 
   // Fetch campaign
@@ -124,7 +126,7 @@ export default async function CampaignDetailPage({ params }: { params: { id: str
             </div>
             <div>
               <p className="text-xs text-slate-500">Revenue Generated</p>
-              <p className="text-2xl font-bold text-slate-800">ZMW {totalRevenue.toFixed(2)}</p>
+              <p className="text-2xl font-bold text-slate-800">{currency} {totalRevenue.toFixed(2)}</p>
               <p className="text-xs text-slate-400 mt-0.5">from attributed orders</p>
             </div>
           </Card>
@@ -160,7 +162,7 @@ export default async function CampaignDetailPage({ params }: { params: { id: str
                       <td className="px-6 py-3 text-sm text-slate-600">{format(new Date(c.attributed_at), "MMM d, yyyy · HH:mm")}</td>
                       <td className="px-6 py-3 text-sm">{c.visit_count}</td>
                       <td className="px-6 py-3 text-sm font-semibold text-emerald-600">
-                        {Number(c.total_spent) > 0 ? `ZMW ${Number(c.total_spent).toFixed(2)}` : "—"}
+                        {Number(c.total_spent) > 0 ? `${currency} ${Number(c.total_spent).toFixed(2)}` : "—"}
                       </td>
                     </tr>
                   ))}
@@ -202,7 +204,7 @@ export default async function CampaignDetailPage({ params }: { params: { id: str
                         ))}
                       </td>
                       <td className="px-6 py-3 text-sm font-semibold text-emerald-600">
-                        ZMW {Number(order.total_amount).toFixed(2)}
+                        {currency} {Number(order.total_amount).toFixed(2)}
                       </td>
                       <td className="px-6 py-3">
                         <Badge variant={order.status === "completed" ? "completed" : "outline" as any} className="capitalize text-xs">

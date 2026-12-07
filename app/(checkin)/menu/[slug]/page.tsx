@@ -1,3 +1,4 @@
+import { currencyFor } from "@/lib/countries";
 import { notFound } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { MenuView } from "@/components/checkin/menu-view";
@@ -16,7 +17,7 @@ interface Props {
 export default async function MenuPage({ params, searchParams }: Props) {
   const { data: restaurant } = await supabaseAdmin
     .from("restaurants")
-    .select("id, name, logo_url, is_active, google_review_url")
+    .select("id, name, logo_url, is_active, google_review_url, country")
     .eq("slug", params.slug)
     .single();
 
@@ -53,6 +54,7 @@ export default async function MenuPage({ params, searchParams }: Props) {
 
   return (
     <MenuView
+      currency={currencyFor(restaurant.country)}
       restaurantName={restaurant.name}
       logoUrl={restaurant.logo_url}
       slug={params.slug}

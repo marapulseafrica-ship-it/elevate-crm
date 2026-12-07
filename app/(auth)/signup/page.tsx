@@ -9,18 +9,24 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { MessageSquare } from "lucide-react";
+import { COUNTRY_LIST, getCountry, type CountryCode } from "@/lib/countries";
 
 export default function SignupPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [restaurantName, setRestaurantName] = useState("");
   const [whatsappNumber, setWhatsappNumber] = useState("");
+  const [country, setCountry] = useState<CountryCode | "">("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!country) {
+      setError("Please select your country.");
+      return;
+    }
     setLoading(true);
     setError(null);
 
@@ -53,6 +59,8 @@ export default function SignupPage() {
       slug: `${slug}-${authData.user.id.slice(0, 6)}`,
       email,
       whatsapp_number: whatsappNumber,
+      country,
+      timezone: getCountry(country).timezone,
       subscription_tier: "starter",
       subscription_status: "trial",
       subscription_expires_at: trialExpiry.toISOString(),
@@ -93,10 +101,25 @@ export default function SignupPage() {
               />
             </div>
             <div className="space-y-2">
+              <Label htmlFor="country">Country</Label>
+              <select
+                id="country"
+                value={country}
+                onChange={(e) => setCountry(e.target.value as CountryCode)}
+                required
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              >
+                <option value="" disabled>Select your country</option>
+                {COUNTRY_LIST.map((c) => (
+                  <option key={c.code} value={c.code}>{c.name} ({c.currency})</option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-2">
               <Label htmlFor="whatsapp">WhatsApp number</Label>
               <Input
                 id="whatsapp"
-                placeholder="+260971234567"
+                placeholder={getCountry(country || "ZM").phoneExample}
                 value={whatsappNumber}
                 onChange={(e) => setWhatsappNumber(e.target.value)}
               />

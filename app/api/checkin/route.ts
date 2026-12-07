@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getCountry } from "@/lib/countries";
 import { createClient } from "@supabase/supabase-js";
 import { sendEmail } from "@/lib/email";
 import { checkinEmail, customerMilestoneEmail, visitMilestoneEmail } from "@/lib/email-templates";
@@ -10,9 +11,9 @@ const supabaseAdmin = createClient(
 
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? "https://elevate-crm-gamma.vercel.app";
 
-function normalisePhone(raw: string): string {
+function normalisePhone(raw: string, countryCode?: string | null): string {
   let phone = raw.replace(/\s+/g, "").replace(/-/g, "");
-  if (phone.startsWith("0")) phone = "+260" + phone.slice(1);
+  if (phone.startsWith("0")) phone = getCountry(countryCode).phonePrefix + phone.slice(1);
   if (!phone.startsWith("+")) phone = "+" + phone;
   return phone;
 }
@@ -46,7 +47,7 @@ export async function POST(req: NextRequest) {
   // Resolve restaurant by api_key
   const { data: restaurant, error: restaurantErr } = await supabaseAdmin
     .from("restaurants")
-    .select("id, name, email, slug, latitude, longitude, checkin_location_enabled, notification_preferences")
+    .select("id, name, email, slug, latitude, longitude, checkin_location_enabled, notification_preferences, country")
     .eq("api_key", api_key)
     .eq("is_active", true)
     .single();
@@ -79,7 +80,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const normalisedPhone = normalisePhone(phone.trim());
+  const normalisedPhone = normalisePhone(phone.trim(), restaurant.country);
 
   // Check 2-hour gap for existing customer
   const { data: existingCustomer } = await supabaseAdmin

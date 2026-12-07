@@ -14,10 +14,11 @@ interface PromoRoiRow {
 }
 
 interface Props {
+  currency?: string;
   restaurantId: string;
 }
 
-export function PromoRoiTab({ restaurantId }: Props) {
+export function PromoRoiTab({ currency = "ZMW", restaurantId }: Props) {
   const supabase = createClient();
   const [rows, setRows] = useState<PromoRoiRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -88,12 +89,12 @@ export function PromoRoiTab({ restaurantId }: Props) {
                       <p className="text-xs text-slate-400 capitalize">{promo.eligible_segment} customers</p>
                     </td>
                     <td className="px-5 py-4 text-sm text-slate-600">
-                      {promo.discount_type === "percent" ? `${promo.discount_value}%` : `ZMW ${promo.discount_value}`} off
+                      {promo.discount_type === "percent" ? `${promo.discount_value}%` : `${currency} ${promo.discount_value}`} off
                     </td>
                     <td className="px-5 py-4 text-sm">{order_count}</td>
                     <td className="px-5 py-4 text-sm">{customers_used}</td>
                     <td className="px-5 py-4">
-                      <span className="text-sm font-bold text-orange-600">ZMW {Number(total_revenue).toFixed(2)}</span>
+                      <span className="text-sm font-bold text-orange-600">{currency} {Number(total_revenue).toFixed(2)}</span>
                     </td>
                     <td className="px-5 py-4">
                       <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${promo.is_active ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-500"}`}>

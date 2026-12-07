@@ -14,6 +14,7 @@ interface OrderWithItems extends Order {
 }
 
 interface Props {
+  currency?: string;
   restaurantId: string;
   onPendingCountChange?: (count: number) => void;
 }
@@ -25,7 +26,7 @@ const statusColor: Record<OrderStatus, string> = {
   cancelled: "bg-slate-100 text-slate-500",
 };
 
-export function OrdersTab({ restaurantId, onPendingCountChange }: Props) {
+export function OrdersTab({ currency = "ZMW", restaurantId, onPendingCountChange }: Props) {
   const supabase = createClient();
   const [orders, setOrders] = useState<OrderWithItems[]>([]);
   const [loading, setLoading] = useState(true);
@@ -119,7 +120,7 @@ export function OrdersTab({ restaurantId, onPendingCountChange }: Props) {
                     {formatDistanceToNow(new Date(order.created_at), { addSuffix: true })}
                   </p>
                 </div>
-                <p className="text-lg font-bold text-orange-600 flex-shrink-0">ZMW {order.total_amount.toFixed(2)}</p>
+                <p className="text-lg font-bold text-orange-600 flex-shrink-0">{currency} {order.total_amount.toFixed(2)}</p>
               </div>
 
               {/* Items list */}
@@ -127,7 +128,7 @@ export function OrdersTab({ restaurantId, onPendingCountChange }: Props) {
                 {(order.items ?? []).map((item) => (
                   <div key={item.id} className="flex justify-between text-sm">
                     <span className="text-slate-700">{item.item_name} <span className="text-slate-400">×{item.quantity}</span></span>
-                    <span className="text-slate-900 font-medium">ZMW {item.subtotal.toFixed(2)}</span>
+                    <span className="text-slate-900 font-medium">{currency} {item.subtotal.toFixed(2)}</span>
                   </div>
                 ))}
               </div>

@@ -12,6 +12,7 @@ interface CartItem {
 }
 
 interface Props {
+  currency?: string;
   restaurantName: string;
   logoUrl: string | null;
   slug: string;
@@ -92,7 +93,7 @@ function getUpsells(cart: CartItem[], items: MenuItem[], categories: MenuCategor
   return suggestions.slice(0, 2);
 }
 
-export function MenuView({ restaurantName, logoUrl, slug, restaurantId, googleReviewUrl, customerName, phone, categories, items, promotions, customerSegment }: Props) {
+export function MenuView({ currency = "ZMW", restaurantName, logoUrl, slug, restaurantId, googleReviewUrl, customerName, phone, categories, items, promotions, customerSegment }: Props) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [activeCategory, setActiveCategory] = useState<string>(categories[0]?.id ?? "all");
   const [step, setStep] = useState<"browse" | "cart" | "confirm" | "done">("browse");
@@ -225,12 +226,12 @@ export function MenuView({ restaurantName, logoUrl, slug, restaurantId, googleRe
             {cart.map((c) => (
               <div key={c.itemId} className="flex justify-between text-sm">
                 <span className="text-slate-700">{c.name} ×{c.qty}</span>
-                <span className="text-slate-900 font-medium">ZMW {(c.price * c.qty).toFixed(2)}</span>
+                <span className="text-slate-900 font-medium">{currency} {(c.price * c.qty).toFixed(2)}</span>
               </div>
             ))}
             <div className="flex justify-between text-sm font-bold pt-2 border-t mt-2">
               <span>Total</span>
-              <span className="text-orange-600">ZMW {cartTotal.toFixed(2)}</span>
+              <span className="text-orange-600">{currency} {cartTotal.toFixed(2)}</span>
             </div>
           </div>
 
@@ -311,7 +312,7 @@ export function MenuView({ restaurantName, logoUrl, slug, restaurantId, googleRe
               <div key={c.itemId} className="bg-white rounded-xl p-4 flex items-center gap-3 shadow-sm">
                 <div className="flex-1">
                   <p className="font-medium text-slate-900 text-sm">{c.name}</p>
-                  <p className="text-orange-600 font-semibold text-sm">ZMW {(discountedPrice * c.qty).toFixed(2)}</p>
+                  <p className="text-orange-600 font-semibold text-sm">{currency} {(discountedPrice * c.qty).toFixed(2)}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <button onClick={() => updateQty(c.itemId, -1)} className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center hover:bg-slate-200">
@@ -343,7 +344,7 @@ export function MenuView({ restaurantName, logoUrl, slug, restaurantId, googleRe
                         className="flex-1 bg-white border border-orange-200 rounded-xl p-2 text-left hover:bg-orange-50 transition-colors"
                       >
                         <p className="text-xs font-semibold text-slate-800 leading-tight line-clamp-2">{u.name}</p>
-                        <p className="text-xs text-orange-600 font-bold mt-1">+ ZMW {discountedPrice.toFixed(2)}</p>
+                        <p className="text-xs text-orange-600 font-bold mt-1">+ {currency} {discountedPrice.toFixed(2)}</p>
                       </button>
                     );
                   })}
@@ -381,7 +382,7 @@ export function MenuView({ restaurantName, logoUrl, slug, restaurantId, googleRe
         <div className="bg-white border-t p-4">
           <div className="flex justify-between text-sm font-semibold mb-3">
             <span>Total</span>
-            <span className="text-orange-600 text-lg">ZMW {cartTotal.toFixed(2)}</span>
+            <span className="text-orange-600 text-lg">{currency} {cartTotal.toFixed(2)}</span>
           </div>
           <button
             onClick={placeOrder}
@@ -418,7 +419,7 @@ export function MenuView({ restaurantName, logoUrl, slug, restaurantId, googleRe
           >
             <ShoppingCart className="w-4 h-4" />
             <span>{cartCount}</span>
-            <span className="hidden sm:inline">· ZMW {cartTotal.toFixed(2)}</span>
+            <span className="hidden sm:inline">· {currency} {cartTotal.toFixed(2)}</span>
           </button>
         )}
       </div>
@@ -463,7 +464,7 @@ export function MenuView({ restaurantName, logoUrl, slug, restaurantId, googleRe
                       <img src={item.image_url} alt={item.name} className="w-full h-40 object-cover" />
                       {hasDiscount && promo && (
                         <span className="absolute top-2 left-2 bg-orange-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">
-                          {promo.discount_type === "percent" ? `-${promo.discount_value}%` : `-ZMW ${promo.discount_value}`}
+                          {promo.discount_type === "percent" ? `-${promo.discount_value}%` : `-${currency} ${promo.discount_value}`}
                         </span>
                       )}
                     </div>
@@ -472,7 +473,7 @@ export function MenuView({ restaurantName, logoUrl, slug, restaurantId, googleRe
                       <UtensilsCrossed className="w-10 h-10 text-orange-200" />
                       {hasDiscount && promo && (
                         <span className="absolute top-2 left-2 bg-orange-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">
-                          {promo.discount_type === "percent" ? `-${promo.discount_value}%` : `-ZMW ${promo.discount_value}`}
+                          {promo.discount_type === "percent" ? `-${promo.discount_value}%` : `-${currency} ${promo.discount_value}`}
                         </span>
                       )}
                     </div>
@@ -487,11 +488,11 @@ export function MenuView({ restaurantName, logoUrl, slug, restaurantId, googleRe
                       <div>
                         {hasDiscount ? (
                           <div>
-                            <span className="text-orange-600 font-bold text-sm">ZMW {discountedPrice.toFixed(2)}</span>
-                            <span className="text-slate-400 text-xs line-through ml-1.5">ZMW {item.price.toFixed(2)}</span>
+                            <span className="text-orange-600 font-bold text-sm">{currency} {discountedPrice.toFixed(2)}</span>
+                            <span className="text-slate-400 text-xs line-through ml-1.5">{currency} {item.price.toFixed(2)}</span>
                           </div>
                         ) : (
-                          <span className="text-orange-600 font-bold text-sm">ZMW {item.price.toFixed(2)}</span>
+                          <span className="text-orange-600 font-bold text-sm">{currency} {item.price.toFixed(2)}</span>
                         )}
                       </div>
 
@@ -528,7 +529,7 @@ export function MenuView({ restaurantName, logoUrl, slug, restaurantId, googleRe
           >
             <span className="bg-orange-400 rounded-full w-6 h-6 flex items-center justify-center text-sm font-bold">{cartCount}</span>
             <span>View Order</span>
-            <span>ZMW {cartTotal.toFixed(2)}</span>
+            <span>{currency} {cartTotal.toFixed(2)}</span>
           </button>
         </div>
       )}

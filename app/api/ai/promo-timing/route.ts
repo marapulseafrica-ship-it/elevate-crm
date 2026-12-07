@@ -1,3 +1,4 @@
+import { currencyFor } from "@/lib/countries";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import Anthropic from "@anthropic-ai/sdk";
@@ -10,6 +11,7 @@ const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
 export async function POST(req: NextRequest) {
   try {
     const restaurant = await getCurrentRestaurant();
+    const currency = currencyFor(restaurant?.country);
     if (!restaurant) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const supabase = createClient();
@@ -23,7 +25,7 @@ export async function POST(req: NextRequest) {
 
     const top = (patterns as { hour_of_day: number; day_of_week: number; order_count: number; total_revenue: number }[])
       .slice(0, 8)
-      .map((p) => `${DAYS[p.day_of_week]} ${p.hour_of_day}:00 — ${p.order_count} orders, ZMW ${Number(p.total_revenue).toFixed(0)} revenue`)
+      .map((p) => `${DAYS[p.day_of_week]} ${p.hour_of_day}:00 — ${p.order_count} orders, ${currency} ${Number(p.total_revenue).toFixed(0)} revenue`)
       .join("\n");
 
     const message = await anthropic.messages.create({

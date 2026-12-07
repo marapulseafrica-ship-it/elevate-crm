@@ -1,3 +1,4 @@
+import { currencyFor } from "@/lib/countries";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import Anthropic from "@anthropic-ai/sdk";
@@ -8,6 +9,7 @@ const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! });
 export async function POST(req: NextRequest) {
   try {
     const restaurant = await getCurrentRestaurant();
+    const currency = currencyFor(restaurant?.country);
     if (!restaurant) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const supabase = createClient();
@@ -31,7 +33,7 @@ export async function POST(req: NextRequest) {
     const prompt = `You are a restaurant business advisor. Based on the last 30 days of sales data:
 
 TOP SELLERS:
-${top5.map((i, n) => `${n + 1}. ${i.item_name} — ${i.total_quantity} sold, ZMW ${Number(i.total_revenue).toFixed(2)} revenue`).join("\n")}
+${top5.map((i, n) => `${n + 1}. ${i.item_name} — ${i.total_quantity} sold, ${currency} ${Number(i.total_revenue).toFixed(2)} revenue`).join("\n")}
 
 SLOWEST ITEMS:
 ${slow5.map((i, n) => `${n + 1}. ${i.item_name} — ${i.total_quantity} sold`).join("\n")}

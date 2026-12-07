@@ -1,3 +1,4 @@
+import { currencyFor } from "@/lib/countries";
 import { Header } from "@/components/dashboard/header";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -82,6 +83,7 @@ export default async function AnalyticsPage() {
 
         {/* Tabbed analytics sections */}
         <AnalyticsTabSwitcher
+          currency={currencyFor(restaurant.country)}
           campaigns={campaigns}
           segmentCounts={{ new: segCounts.new, returning: segCounts.returning, loyal: segCounts.loyal, inactive: segCounts.inactive }}
           revenue={revenue}
@@ -92,6 +94,7 @@ export default async function AnalyticsPage() {
           canAccessPromoRoi={canAccessPromoRoi}
           trafficSourcesSlot={
             <TrafficSourceChart
+              currency={currencyFor(restaurant.country)}
               trend={sourceTrend}
               todayCustomers={todayBreakdown.campaign_customers}
               todayTotal={todayBreakdown.total}

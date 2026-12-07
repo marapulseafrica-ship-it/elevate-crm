@@ -1,3 +1,4 @@
+import { currencyFor } from "@/lib/countries";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { sendEmail } from "@/lib/email";
@@ -16,7 +17,7 @@ const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? "https://elevate-crm-gamma.
 export async function POST() {
   const { data: restaurants } = await supabaseAdmin
     .from("restaurants")
-    .select("id, name, email, notification_preferences")
+    .select("id, name, email, notification_preferences, country")
     .eq("is_active", true);
 
   if (!restaurants?.length) {
@@ -26,6 +27,7 @@ export async function POST() {
   const results = [];
 
   for (const restaurant of restaurants) {
+    const currency = currencyFor(restaurant.country);
     const now = new Date();
     const periodStart = new Date(now.getTime() - 15 * 24 * 60 * 60 * 1000).toISOString();
     const prevStart   = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
@@ -55,8 +57,8 @@ export async function POST() {
     const prompt = `You are a business advisor writing a bi-weekly summary email for ${restaurant.name}.
 
 Key numbers:
-- Revenue this period (last 15 days): ZMW ${totalNow.toFixed(2)}
-- Revenue previous period: ZMW ${totalPrev.toFixed(2)} (change: ${revChange}%)
+- Revenue this period (last 15 days): ${currency} ${totalNow.toFixed(2)}
+- Revenue previous period: ${currency} ${totalPrev.toFixed(2)} (change: ${revChange}%)
 - Top 3 selling items: ${top3 || "No data"}
 - At-risk customers (2+ visits, no visit in 15 days): ${atRiskCount}
 
@@ -86,7 +88,7 @@ Keep it direct, positive, and actionable. Address the owner as "you".`;
           <table style="width:100%;font-size:14px;">
             <tr>
               <td style="padding:4px 0;color:#64748b;">Revenue (this period)</td>
-              <td style="text-align:right;font-weight:700;color:#f97316;">ZMW ${totalNow.toFixed(2)}</td>
+              <td style="text-align:right;font-weight:700;color:#f97316;">${currency} ${totalNow.toFixed(2)}</td>
             </tr>
             <tr>
               <td style="padding:4px 0;color:#64748b;">vs previous period</td>
