@@ -10,6 +10,7 @@ import { formatRelativeTime, formatNumber } from "@/lib/utils";
 import { Send, AlertCircle, Heart, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
 import type { CustomerSegment } from "@/types/database";
+import { AddCustomerButton } from "@/components/customers/add-customer-button";
 
 interface PageProps {
   searchParams: { segment?: string; search?: string; page?: string };
@@ -74,6 +75,10 @@ export default async function CustomersPage({ searchParams }: PageProps) {
             </Link>
           ))}
           <div className="flex-1" />
+          <AddCustomerButton
+            phoneExample={(restaurant.country ?? "ZM").toUpperCase() === "UG" ? "0772 123 456" : "0971 234 567"}
+            disabled={customerLimitReached}
+          />
           <Link href="/campaigns?new=true">
             <Button>
               <Send className="w-4 h-4 mr-2" />

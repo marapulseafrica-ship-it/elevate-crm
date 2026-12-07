@@ -195,7 +195,7 @@ export function WhatsAppSetupGuide({ webhookUrl, verifyToken, status }: Props) {
                   { icon: Users, t: "Elevate groups them", d: "New, loyal, inactive…" },
                   { icon: Megaphone, t: "You create a campaign", d: "Pick audience + message" },
                   { icon: Send, t: "Sent via WhatsApp", d: "From YOUR business number" },
-                  { icon: CheckCheck, t: "Delivery tracked", d: "Sent → delivered → read" },
+                  { icon: CheckCheck, t: "Results tracked", d: "Delivered & who came back" },
                 ].map((s, i, arr) => (
                   <div key={s.t} className="flex flex-col sm:flex-row items-center gap-2 flex-1">
                     <div className="flex-1 w-full rounded-lg border bg-green-50/60 p-3">
@@ -341,7 +341,7 @@ export function WhatsAppSetupGuide({ webhookUrl, verifyToken, status }: Props) {
             <Tip>Lunch offers work best sent 10–11 am, dinner offers 4–5 pm. The AI timing card on the Campaigns page suggests the best time for your customers.</Tip>
           </Step>
           <Step n={12} icon={CheckCheck} title="Track the results">
-            Open the campaign to see <b>sent → delivered → read</b> for every customer, and how many came back during the campaign duration.
+            The Campaigns page shows <b>Sent, Delivered, Failed</b> and <b>Returned</b> for each campaign. Open a campaign to see exactly which customers came back during its duration, and what they ordered.
             <Tip kind="warn">
               New WhatsApp numbers can message up to <b>250 customers a day</b>. Meta raises this automatically as you send good-quality messages, and faster once your business is verified in Business Settings → Security Center.
             </Tip>
@@ -350,7 +350,7 @@ export function WhatsAppSetupGuide({ webhookUrl, verifyToken, status }: Props) {
       </div>
 
       <div className="mt-5 rounded-lg bg-slate-50 border p-3 text-xs text-slate-600">
-        <b className="text-slate-700">Campaign not sending?</b> Check: (1) all 4 items above are ✓; (2) the template is <i>Approved</i> and its language is plain <i>English</i>; (3) a payment card is added in WhatsApp Manager; (4) the customer&apos;s number includes the country code. Failed messages show the exact reason on the campaign page.
+        <b className="text-slate-700">Campaign not sending?</b> Check: (1) all 4 items above are ✓; (2) the template is <i>Approved</i> and its language is plain <i>English</i>; (3) a payment card is added in WhatsApp Manager; (4) the customer&apos;s number includes the country code. The Campaigns page shows how many messages failed for each campaign.
       </div>
     </Card>
   );

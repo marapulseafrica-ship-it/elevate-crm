@@ -17,6 +17,8 @@ import {
   ExternalLink,
   ArrowRight,
   CheckCircle2,
+  UtensilsCrossed,
+  CreditCard,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -26,25 +28,25 @@ const SUPPORT_WHATSAPP = "260966468562";
 const gettingStarted = [
   {
     step: 1,
-    title: "Set up your restaurant profile",
+    title: "Check your restaurant details",
     description:
-      "Go to Settings → fill in your restaurant name, email, country and timezone. Upload a profile picture so your brand looks polished.",
+      "Go to Settings → upload your logo and confirm your Country & Currency (Zambia · ZMW or Uganda · UGX). Your country sets your currency, timezone and phone code automatically.",
     href: "/settings",
     cta: "Go to Settings",
   },
   {
     step: 2,
-    title: "Connect WhatsApp Business API",
+    title: "Connect your WhatsApp Business number",
     description:
-      "In Settings → WhatsApp Business API, enter your Phone Number ID, Business Account ID, and permanent access token from Meta for Developers.",
-    href: "/settings",
-    cta: "Add credentials",
+      "Follow the WhatsApp setup guide in Settings. It walks you step by step through creating your Meta app, getting your credentials, and creating your message template. The checklist shows 4/4 when you're done.",
+    href: "/settings#whatsapp-guide",
+    cta: "Open setup guide",
   },
   {
     step: 3,
     title: "Add your first customers",
     description:
-      "Go to Customers → use the QR check-in link to let customers self-register, or add them manually. Each customer is automatically segmented.",
+      "Print your Check-in QR code (Settings) and place it on tables and at the till; customers register themselves. You can also add customers yourself with the Add Customer button on the Customers page.",
     href: "/customers",
     cta: "View Customers",
   },
@@ -52,8 +54,8 @@ const gettingStarted = [
     step: 4,
     title: "Send your first campaign",
     description:
-      "Go to Campaigns → New Campaign → pick an audience segment, choose a message type, write your message, and send.",
-    href: "/campaigns",
+      "Go to Campaigns → New Campaign → choose an audience, a campaign type, write your message, set how long to track results, then Send Now or schedule it.",
+    href: "/campaigns?new=true",
     cta: "Create Campaign",
   },
 ];
@@ -64,10 +66,10 @@ const featureGuides = [
     color: "bg-blue-50 text-blue-600",
     title: "Dashboard",
     items: [
-      "Stat cards show total customers, new this month, active this week, and inactive customers.",
-      "The Customer Activity chart tracks daily new vs. returning visits over the last 30 days.",
-      "Quick Actions let you jump straight to creating a campaign or adding a customer.",
-      "The Insights panel highlights your most common customer segment and recent campaign results.",
+      "Four stat cards: Total Customers, Active Returning (unique customers in the last 30 days), New Customers (last 7 days) and Inactive Customers (no visit in 30+ days).",
+      "The visits chart shows new vs returning visits for the last 30 days.",
+      "Quick Actions take you straight to Win Back Customers, Reward Loyal Customers, Send Promotion or View All Customers.",
+      "Insights and Campaign Overview show how many customers haven't returned and how your last campaign did (sent and delivered).",
     ],
   },
   {
@@ -75,10 +77,11 @@ const featureGuides = [
     color: "bg-violet-50 text-violet-600",
     title: "Customers",
     items: [
-      "Customers are automatically segmented: New (1 visit), Returning (2–4 visits), Loyal (5+ visits), Inactive (no visit in 30+ days).",
-      "Use the filter tabs at the top to view customers by segment.",
-      "The Segment Summary sidebar shows a breakdown of your entire customer base.",
-      "Click any customer row to see their visit history, segment, and contact details.",
+      "Customers are grouped automatically: New (1 visit), Returning (2–4 visits), Loyal (5+ visits) and Inactive (no visit in 30+ days, which overrides the others).",
+      "Use the tabs at the top to filter by group, and the search to find a name or phone number.",
+      "Add Customer lets you register someone yourself: name, WhatsApp number (a local number is fine), and optionally email, birthday and notes.",
+      "Tick 'Visiting today' to record their first visit, and only tick 'agreed to receive WhatsApp offers' if the customer said yes.",
+      "Click any customer to see their details and visit history. Your plan sets how many customers you can have.",
     ],
   },
   {
@@ -86,11 +89,26 @@ const featureGuides = [
     color: "bg-green-50 text-green-600",
     title: "Campaigns",
     items: [
-      "Step 1 — Audience: choose a segment (e.g. Inactive, Loyal) or target all customers.",
-      "Step 2 — Type: pick a campaign purpose like Win-Back, Promotion, Birthday, or Loyalty Reward.",
-      "Step 3 — Compose: write your message. Use {{customer_name}} and {{restaurant_name}} as variables.",
-      "The audience count updates live as you choose a segment so you know exactly how many will receive it.",
-      "Campaign history shows sent, delivered and read counts for every past campaign.",
+      "Step 1 — Audience: All, Loyal, New, or Inactive (30 days+). The count shows how many customers will receive it.",
+      "Step 2 — Type: Win Back Customers, Send Promotion, or Reward Loyal Customers.",
+      "Step 3 — Name & message: give it a name and write your offer. Your approved WhatsApp template adds the customer's name and your restaurant name automatically.",
+      "Step 4 — Duration: how long Elevate tracks customers who come back (1 week, 2 weeks, 30 days, 3 months or custom).",
+      "Step 5 — Schedule (optional): pick a date and time, or skip it and press Send Now.",
+      "Results show Sent, Delivered, Failed and Returned (customers who came back during the campaign), plus orders from returning customers.",
+      "Only customers who agreed to WhatsApp messages are included. Your plan sets how many campaigns you can send per month.",
+    ],
+  },
+  {
+    icon: UtensilsCrossed,
+    color: "bg-amber-50 text-amber-600",
+    title: "Menu & Orders",
+    items: [
+      "After checking in, customers see your digital menu on their phone and can place an order for their table.",
+      "Menu Items: add dishes with prices, categories and photos, and switch items on or off.",
+      "Orders: new orders appear here with a badge; update their status as you prepare and serve them.",
+      "Promotions: create a percentage or fixed discount on chosen items, for everyone or one customer group, with an expiry date. Customers see it on the menu.",
+      "Feedback: customers rate their order. Ratings of 4–5 stars are invited to leave a Google review (add your link in Settings).",
+      "AI Insights suggest what to promote based on your orders (Pro plan and above). Menu & Orders needs the Basic plan or higher.",
     ],
   },
   {
@@ -98,10 +116,21 @@ const featureGuides = [
     color: "bg-orange-50 text-orange-600",
     title: "Analytics",
     items: [
-      "The Campaign Performance chart compares sent vs. delivered across your last 10 campaigns.",
-      "The Customer Segments pie chart shows the current distribution across New, Returning, Loyal, and Inactive.",
-      "The performance table shows delivery rate per campaign — aim for above 90%.",
-      "Analytics only covers engagement data (visits, campaigns). Revenue data requires a POS integration.",
+      "Traffic: visits and revenue for the last 30 days, campaign vs organic visits, and today's breakdown.",
+      "Campaigns: sent vs delivered per campaign and a performance table. Aim for a delivery rate above 90%.",
+      "Revenue: spending from orders placed through your digital menu, so no POS is needed (Pro plan and above).",
+      "Promo ROI: how much your promotions earned compared with their discount (Pro plan and above).",
+    ],
+  },
+  {
+    icon: CreditCard,
+    color: "bg-sky-50 text-sky-600",
+    title: "Billing",
+    items: [
+      "Plans: Starter $50 for 3 months (500 customers, 3 campaigns/month) · Basic $70/month (2,000 customers, 10 campaigns, Menu & Orders) · Pro $140/month (10,000 customers, 50 campaigns, revenue analytics, AI features, bi-weekly AI summary) · Premium $210/month (unlimited, priority support).",
+      "Prices are shown in your local currency at today's exchange rate.",
+      "Zambia pays by Airtel Money; Uganda pays by MTN Mobile Money. Billing shows the exact number and amount.",
+      "After paying, enter the transaction ID from your SMS. Your plan activates once our team confirms the payment.",
     ],
   },
   {
@@ -109,10 +138,11 @@ const featureGuides = [
     color: "bg-slate-100 text-slate-600",
     title: "Settings",
     items: [
-      "Update your restaurant profile (name, email, country, timezone) at any time.",
-      "WhatsApp Business API credentials are stored securely and used to send campaigns from your own WhatsApp Business number.",
-      "Settings includes a step-by-step WhatsApp setup guide, from creating your Meta app to sending your first campaign.",
-      "Notification preferences let you control which alerts you receive and via which channel.",
+      "Logo and Country & Currency. Changing your country also updates your currency, timezone and phone code.",
+      "Check-in QR code to print, plus an optional Location Lock so customers can only check in when they're at the restaurant.",
+      "WhatsApp setup guide and credentials: everything needed to send campaigns from your own number.",
+      "Notifications: choose email and/or WhatsApp alerts for check-ins and milestones.",
+      "Google Review link, shown to customers who rate their order 4–5 stars, and Security (change your password).",
     ],
   },
 ];
@@ -121,66 +151,89 @@ const faqs = [
   {
     question: "How does customer segmentation work?",
     answer:
-      "Segments are calculated automatically based on visit history. New = exactly 1 visit. Returning = 2–4 visits. Loyal = 5 or more visits. Inactive = no visit in the last 30 days (this overrides all other tags). Segments update in real time whenever a visit is recorded.",
-  },
-  {
-    question: "What WhatsApp credentials do I need and where do I find them?",
-    answer:
-      "Go to Settings → WhatsApp setup guide. It walks you through it visually: (1) Phone Number ID and (2) WhatsApp Business Account ID from your Meta app's WhatsApp → API Setup page, (3) a permanent System User access token from Meta Business Settings → System users (never the temporary 24-hour token), and (4) the name of your approved message template.",
-  },
-  {
-    question: "Why is my campaign not sending?",
-    answer:
-      "Check four things: (1) All four WhatsApp items show ✓ in Settings → WhatsApp setup guide. (2) Your template is Approved in WhatsApp Manager and its language is plain 'English'. (3) A payment card is added in WhatsApp Manager. (4) Customer numbers include the country code. Open the campaign to see the exact error for any failed message.",
+      "Groups are calculated automatically from visit history. New = 1 visit. Returning = 2–4 visits. Loyal = 5 or more visits. Inactive = no visit in the last 30 days (this overrides the others). Groups update whenever a visit is recorded.",
   },
   {
     question: "How do I add customers?",
     answer:
-      "There are two ways. Manual: go to Customers and click 'Add Customer', fill in name and phone number. QR Check-in: share your restaurant's QR check-in link — when a customer scans it and submits the form, they are automatically registered and their first visit is logged.",
+      "Two ways. QR check-in: print your QR code from Settings; customers scan it, enter their name and number, and are registered with their first visit. Manually: on the Customers page tap Add Customer, enter their name and WhatsApp number, and tick 'Visiting today' to record a visit. Only tick the WhatsApp consent box if the customer agreed.",
   },
   {
     question: "What is the QR check-in and how does it work?",
     answer:
-      "The QR check-in is a simple web form unique to your restaurant. Place the QR code at your counter or table. When a customer scans it, they enter their name and phone number. Elevate registers them as a customer (or logs a new visit if they're returning) in Elevate CRM.",
+      "It's a simple web page unique to your restaurant. When a customer scans the QR code they enter their name and phone number, Elevate registers them (or records a new visit if they're returning), and then shows them your digital menu. A customer can check in once every 2 hours. Turn on Location Lock in Settings to accept check-ins only at the restaurant.",
   },
   {
-    question: "What message variables can I use in campaigns?",
+    question: "Why are fewer customers in my campaign audience than in my customer list?",
     answer:
-      "Two variables are supported and substituted automatically at send time: {{customer_name}} inserts the recipient's name, and {{restaurant_name}} inserts your restaurant's name. Your approved template already greets the customer by name and includes your restaurant name, so most messages don't need them.",
+      "Campaigns only go to customers who agreed to receive WhatsApp messages. Everyone who checks in by QR agrees; customers you add yourself are included only if you ticked the consent box.",
   },
   {
-    question: "What do the subscription tiers include?",
+    question: "What WhatsApp credentials do I need and where do I find them?",
     answer:
-      "Starter covers core CRM features: customer management, segmentation, and campaign building. Growth adds advanced analytics and higher campaign volumes. Pro is for multi-location businesses with dedicated support and custom integrations. Contact us to upgrade your plan.",
+      "Go to Settings → WhatsApp setup guide. It shows you visually where to find (1) your Phone Number ID and (2) WhatsApp Business Account ID on your Meta app's WhatsApp → API Setup page, how to create (3) a permanent access token (never the temporary 24-hour one), and (4) the name of your approved message template.",
+  },
+  {
+    question: "Why is my campaign not sending?",
+    answer:
+      "Check: (1) the WhatsApp checklist in Settings shows 4/4. (2) Your template is Approved in WhatsApp Manager and its language is plain 'English'. (3) A payment card is added in WhatsApp Manager. (4) You haven't reached your plan's campaign limit for the month. The campaign list shows how many messages failed.",
+  },
+  {
+    question: "Do I write the customer's name in my campaign message?",
+    answer:
+      "No need. Your approved template already greets each customer by name and includes your restaurant name. Just write the offer, e.g. 'Enjoy 20% off any main meal this weekend!'. If you do type {{customer_name}} or {{restaurant_name}}, they're filled in automatically.",
+  },
+  {
+    question: "What does 'Returned' mean on a campaign?",
+    answer:
+      "It's the number of customers who received the campaign and then checked in again before the campaign duration ended (Step 4). It's the best measure of whether a campaign brought people back.",
+  },
+  {
+    question: "What do the plans include?",
+    answer:
+      "Starter ($50 for 3 months): up to 500 customers, 3 campaigns a month, QR check-in, dashboard and segments. Basic ($70/month): 2,000 customers, 10 campaigns, plus Menu & Orders. Pro ($140/month): 10,000 customers, 50 campaigns, plus revenue analytics, Promo ROI, AI food insights, AI campaign timing and a bi-weekly AI summary. Premium ($210/month): unlimited customers and campaigns with priority support.",
+  },
+  {
+    question: "How do I pay for my plan?",
+    answer:
+      "Go to Billing and choose a plan. You'll see the amount in your local currency and the number to pay: Airtel Money in Zambia or MTN Mobile Money in Uganda. Send the payment, then enter the transaction ID from your SMS. Your plan is activated once our team confirms it.",
   },
   {
     question: "Can I have multiple staff members log in?",
     answer:
-      "Multi-user support per restaurant is on the roadmap but not yet available. Currently one owner account per restaurant is supported. If you need team access urgently, contact support and we can discuss options.",
+      "Not yet. Each restaurant currently has one owner account. If you need team access, contact support and we'll discuss options.",
   },
   {
     question: "Is my customer data secure?",
     answer:
-      "Yes. All data is stored in Supabase (PostgreSQL) with Row Level Security enforced at the database level — meaning your data is strictly isolated from other restaurants. Connections are encrypted in transit (TLS). WhatsApp access tokens are stored in your database row, which only you can access.",
+      "Yes. Your data is stored with row-level security, so each restaurant can only see its own data, and all connections are encrypted. Your WhatsApp access token is only used to send your campaigns.",
   },
 ];
 
 const troubleshooting = [
   {
     problem: "Dashboard shows no data",
-    fix: 'Make sure you have at least one customer with a recorded visit. If you just signed up, add a customer and log a visit — the dashboard updates in real time. If the issue persists, try signing out and back in (stale auth cookies can cause blank data).',
+    fix: "You need at least one customer with a recorded visit. Add a customer with 'Visiting today' ticked, or check in with your own QR code. If it's still blank, sign out and back in.",
+  },
+  {
+    problem: "A customer I added shows as Inactive",
+    fix: "They were added without a visit. Customers with no visit in the last 30 days count as Inactive. They'll move to New the next time they check in.",
+  },
+  {
+    problem: "\"Already a customer\" when adding someone",
+    fix: "That WhatsApp number is already registered at your restaurant. Search for it on the Customers page instead of adding it again.",
   },
   {
     problem: "Profile picture not uploading",
-    fix: "Check that the file is JPEG, PNG, GIF or WebP and under 5 MB. If you see a 'Bucket not found' error, contact support — it means the storage bucket needs to be initialised for your project.",
-  },
-  {
-    problem: "Customer not appearing in their segment",
-    fix: "Segments are recalculated on every page load from live visit data. If a customer's visit count looks wrong, check for duplicate visit records in the Customers detail view. The Inactive tag requires no visit for 30+ days and overrides all other segments.",
+    fix: "Use an image file (JPEG, PNG, GIF or WebP) under 5 MB. If it still fails, contact support.",
   },
   {
     problem: "WhatsApp messages not delivering",
-    fix: "Verify: (1) the template name in Settings exactly matches the approved template name in Meta Business Manager (case-sensitive). (2) Your access token hasn't expired — use a permanent System User token, not the temporary one. (3) The recipient's number is in E.164 format (+260...).",
+    fix: "Check that: (1) the template name in Settings exactly matches the approved template (it's case-sensitive); (2) you used a permanent access token, not the temporary one; (3) the customer's number has the right country code (+260 Zambia, +256 Uganda). Local numbers like 0772… are converted automatically.",
+  },
+  {
+    problem: "Can't open Menu, Revenue or AI features",
+    fix: "These depend on your plan: Menu & Orders needs Basic; Revenue, Promo ROI and AI features need Pro. Upgrade in Billing.",
   },
 ];
 

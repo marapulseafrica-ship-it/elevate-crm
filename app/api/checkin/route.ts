@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCountry } from "@/lib/countries";
+import { normalisePhone } from "@/lib/phone";
 import { createClient } from "@supabase/supabase-js";
 import { sendEmail } from "@/lib/email";
 import { checkinEmail, customerMilestoneEmail, visitMilestoneEmail } from "@/lib/email-templates";
@@ -10,13 +10,6 @@ const supabaseAdmin = createClient(
 );
 
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? "https://elevate-crm-gamma.vercel.app";
-
-function normalisePhone(raw: string, countryCode?: string | null): string {
-  let phone = raw.replace(/\s+/g, "").replace(/-/g, "");
-  if (phone.startsWith("0")) phone = getCountry(countryCode).phonePrefix + phone.slice(1);
-  if (!phone.startsWith("+")) phone = "+" + phone;
-  return phone;
-}
 
 function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6_371_000;
