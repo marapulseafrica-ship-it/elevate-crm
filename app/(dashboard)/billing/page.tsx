@@ -122,7 +122,7 @@ export default async function BillingPage() {
               ))}
             </div>
             <p className="text-xs text-slate-400 mt-4 text-center">
-              Payments processed via Airtel Money ({country.name}) · Prices shown in {country.currency} at today&apos;s rate: 1 USD = {formatMoney(fx.rate, country.currency, { decimals: country.currency === "UGX" ? 0 : 2 })}
+              Payments processed via {country.paymentProvider} ({country.name}) · Prices shown in {country.currency} at today&apos;s rate: 1 USD = {formatMoney(fx.rate, country.currency, { decimals: country.currency === "UGX" ? 0 : 2 })}
             </p>
           </div>
         )}
@@ -156,7 +156,7 @@ export default async function BillingPage() {
                           : (p as any).amount_zmw ? formatMoney((p as any).amount_zmw, "ZMW") : `$${p.amount_usd}`}
                       </td>
                       <td className="px-6 py-4 text-sm text-slate-600 capitalize">
-                        {p.payment_method?.replace(/_/g, " ") ?? "Airtel Money"}
+                        {p.payment_method === "mobilemoney_mtn" ? "MTN Mobile Money" : p.payment_method === "mobilemoney_airtel" ? "Airtel Money" : p.payment_method?.replace(/_/g, " ") ?? "Mobile money"}
                       </td>
                     </tr>
                   ))}

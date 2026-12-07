@@ -10,7 +10,9 @@ export interface CountryConfig {
   timezone: string;
   phonePrefix: string;
   phoneExample: string;
-  airtelNumber: string;
+  paymentProvider: string;   // what the customer pays with
+  paymentMethod: string;     // stored on the payment record
+  paymentNumber: string;
   // Used only if the live exchange-rate feed is unreachable.
   fallbackUsdRate: number;
 }
@@ -23,7 +25,9 @@ export const COUNTRIES: Record<CountryCode, CountryConfig> = {
     timezone: "Africa/Lusaka",
     phonePrefix: "+260",
     phoneExample: "+260971234567",
-    airtelNumber: process.env.NEXT_PUBLIC_AIRTEL_PAYMENT_NUMBER ?? "+260978350824",
+    paymentProvider: "Airtel Money",
+    paymentMethod: "mobilemoney_airtel",
+    paymentNumber: process.env.NEXT_PUBLIC_AIRTEL_PAYMENT_NUMBER ?? "+260978350824",
     fallbackUsdRate: 21.2,
   },
   UG: {
@@ -33,7 +37,9 @@ export const COUNTRIES: Record<CountryCode, CountryConfig> = {
     timezone: "Africa/Kampala",
     phonePrefix: "+256",
     phoneExample: "+256701234567",
-    airtelNumber: process.env.NEXT_PUBLIC_AIRTEL_PAYMENT_NUMBER_UG ?? "",
+    paymentProvider: "MTN Mobile Money",
+    paymentMethod: "mobilemoney_mtn",
+    paymentNumber: process.env.NEXT_PUBLIC_MTN_PAYMENT_NUMBER_UG ?? process.env.NEXT_PUBLIC_AIRTEL_PAYMENT_NUMBER_UG ?? "+256770496984",
     fallbackUsdRate: 4170,
   },
 };

@@ -16,7 +16,8 @@ interface Props {
 
 export function PaymentInstructionsModal({ plan, restaurantId, onClose, countryCode, usdRate }: Props) {
   const country = getCountry(countryCode);
-  const AIRTEL_NUMBER = country.airtelNumber;
+  const PAY_NUMBER = country.paymentNumber;
+  const PROVIDER = country.paymentProvider;
   const priceUsd = parseFloat(plan.price.replace("$", ""));
   const localAmount = roundForPayment(priceUsd * usdRate, country.currency);
   const amountLabel = formatMoney(localAmount, country.currency);
@@ -37,7 +38,7 @@ export function PaymentInstructionsModal({ plan, restaurantId, onClose, countryC
   }
 
   async function handleSubmit() {
-    if (!txId.trim()) { setError("Please enter your Airtel transaction ID."); return; }
+    if (!txId.trim()) { setError(`Please enter your ${PROVIDER} transaction ID.`); return; }
     setError(null);
     setLoading(true);
     try {
@@ -99,23 +100,23 @@ export function PaymentInstructionsModal({ plan, restaurantId, onClose, countryC
               <p className="text-xs text-slate-400 mt-1">{plan.price} {plan.priceNote}</p>
             </div>
 
-            {/* Step 1 — Airtel number */}
-            {AIRTEL_NUMBER ? (
+            {/* Step 1 — mobile money number */}
+            {PAY_NUMBER ? (
             <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Step 1 — Send via Airtel Money ({country.name}) to</p>
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Step 1 — Send via {PROVIDER} ({country.name}) to</p>
               <div className="flex items-center justify-between bg-orange-50 border border-orange-200 rounded-lg px-4 py-3">
                 <div className="flex items-center gap-2">
                   <Phone className="w-4 h-4 text-orange-500" />
-                  <span className="font-mono font-semibold text-slate-800">{AIRTEL_NUMBER}</span>
+                  <span className="font-mono font-semibold text-slate-800">{PAY_NUMBER}</span>
                 </div>
-                <button onClick={() => copy(AIRTEL_NUMBER, "num")} className="text-orange-500 hover:text-orange-700 transition-colors">
+                <button onClick={() => copy(PAY_NUMBER, "num")} className="text-orange-500 hover:text-orange-700 transition-colors">
                   {copied === "num" ? <CheckCircle2 className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                 </button>
               </div>
             </div>
             ) : (
               <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-lg px-4 py-3">
-                Airtel Money payments for {country.name} are being set up. Please contact ElevateAI support to complete your payment.
+                {PROVIDER} payments for {country.name} are being set up. Please contact ElevateAI support to complete your payment.
               </div>
             )}
 
@@ -132,7 +133,7 @@ export function PaymentInstructionsModal({ plan, restaurantId, onClose, countryC
 
             {/* Step 3 — Submit TX ID */}
             <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Step 3 — Enter your Airtel transaction ID</p>
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Step 3 — Enter your {PROVIDER} transaction ID</p>
               <input
                 type="text"
                 value={txId}
@@ -140,7 +141,7 @@ export function PaymentInstructionsModal({ plan, restaurantId, onClose, countryC
                 placeholder="e.g. MP24042912345678"
                 className="w-full px-3 py-2.5 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
               />
-              <p className="text-xs text-slate-400 mt-1">Found in your Airtel Money SMS confirmation.</p>
+              <p className="text-xs text-slate-400 mt-1">Found in your {PROVIDER} SMS confirmation.</p>
             </div>
 
             {/* Optional phone for auto-renewal */}

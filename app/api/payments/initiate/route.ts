@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { PLANS, getMonthsForPlan, type PlanTier } from "@/lib/plans";
 import { sendEmail } from "@/lib/email";
 import { convertUsd } from "@/lib/fx";
-import { formatMoney } from "@/lib/countries";
+import { formatMoney, getCountry } from "@/lib/countries";
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
     amount_local: fx.amount,
     exchange_rate: fx.rate,
     currency: fx.currency,
-    payment_method: "mobilemoney_airtel",
+    payment_method: getCountry(restaurant?.country).paymentMethod,
     flw_tx_ref: `${reference}-${Date.now()}`,
     customer_tx_id: customerTxId,
     renewal_phone: renewalPhone ?? null,

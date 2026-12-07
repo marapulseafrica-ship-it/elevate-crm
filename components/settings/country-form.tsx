@@ -41,7 +41,7 @@ export function CountryForm({ restaurantId, initialCountry }: Props) {
         </div>
         <div>
           <h3 className="font-semibold">Country &amp; Currency</h3>
-          <p className="text-sm text-slate-500">Sets your currency, timezone and the Airtel Money number you pay to.</p>
+          <p className="text-sm text-slate-500">Sets your currency, timezone and the mobile money number you pay to.</p>
         </div>
       </div>
       <div className="flex gap-2">
