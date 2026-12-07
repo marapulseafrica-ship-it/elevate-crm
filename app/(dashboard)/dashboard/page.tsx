@@ -11,7 +11,7 @@ import { getDashboardSummary, getVisitsChartData, getRecentCustomers } from "@/l
 import { getTodayVisitBreakdown } from "@/lib/queries/analytics";
 import { createClient } from "@/lib/supabase/server";
 import {
-  Users, RotateCw, UserPlus, AlertCircle, Flame, Star, Send, Eye, ChevronRight, TrendingUp, Megaphone,
+  Users, RotateCw, UserPlus, AlertCircle, Flame, Star, Send, Eye, ChevronRight, TrendingUp, Megaphone, CheckCheck,
 } from "lucide-react";
 import { formatRelativeTime, formatNumber } from "@/lib/utils";
 import Link from "next/link";
@@ -276,20 +276,36 @@ export default async function DashboardPage() {
 
             {summary.last_campaign && (
               <Card className="p-6 bg-white">
-                <h3 className="text-base font-semibold mb-4">Campaign Overview</h3>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="text-xs text-slate-500">Last campaign</div>
-                    <div className="text-sm font-medium mt-1 flex items-center gap-2">
-                      <span>✓</span>
-                      <span>{summary.last_campaign.name}</span>
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-base font-semibold">Campaign Overview</h3>
+                  <Badge variant="completed" className="capitalize">
+                    {summary.last_campaign.status ?? "completed"}
+                  </Badge>
+                </div>
+
+                <div className="text-xs text-slate-500">Last campaign</div>
+                <div className="mt-1 flex items-center gap-2 min-w-0">
+                  <Megaphone className="w-4 h-4 text-primary shrink-0" />
+                  <span className="text-sm font-medium truncate">{summary.last_campaign.name}</span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 mt-4">
+                  <div className="rounded-lg bg-slate-50 p-3">
+                    <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                      <Send className="w-3.5 h-3.5" /> Sent
+                    </div>
+                    <div className="text-2xl font-semibold mt-1">
+                      {formatNumber(summary.last_campaign.sent_count)}
                     </div>
                   </div>
-                  <div className="text-right">
-                    <div className="text-2xl font-semibold">{formatNumber(summary.last_campaign.sent_count)}</div>
-                    <div className="text-xs text-slate-500">Delivered: {summary.last_campaign.delivered_count}</div>
+                  <div className="rounded-lg bg-green-50 p-3">
+                    <div className="flex items-center gap-1.5 text-xs text-green-700">
+                      <CheckCheck className="w-3.5 h-3.5" /> Delivered
+                    </div>
+                    <div className="text-2xl font-semibold mt-1 text-green-700">
+                      {formatNumber(summary.last_campaign.delivered_count)}
+                    </div>
                   </div>
-                  <Badge variant="completed">Completed</Badge>
                 </div>
               </Card>
             )}
