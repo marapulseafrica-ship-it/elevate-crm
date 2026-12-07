@@ -77,7 +77,6 @@ async function sendBatch(
   campaignId: string
 ): Promise<{ sent: number; failed: number }> {
   const now = new Date().toISOString();
-  const customMessage = campaign.message_body.trim();
 
   const results = await Promise.all(
     customers.map(async (customer) => {
@@ -90,7 +89,9 @@ async function sendBatch(
       let errorMessage: string | null = null;
 
       try {
-        whatsappMessageId = await sendWhatsAppMessage(customer, restaurant, customMessage);
+        // Meta rejects template variables containing new lines, tabs or 4+ spaces
+        const templateText = renderedBody.replace(/[\r\n\t]+/g, " ").replace(/ {2,}/g, " ").trim();
+        whatsappMessageId = await sendWhatsAppMessage(customer, restaurant, templateText);
       } catch (err: any) {
         status = "failed";
         errorMessage = err.message ?? "Unknown error";

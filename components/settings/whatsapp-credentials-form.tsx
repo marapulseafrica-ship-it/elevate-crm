@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { MessageSquare, Eye, EyeOff, CheckCircle2, AlertCircle, ExternalLink, Key, Copy } from "lucide-react";
+import { MessageSquare, Eye, EyeOff, CheckCircle2, AlertCircle, BookOpen } from "lucide-react";
 import { updateWhatsAppCredentials } from "@/lib/queries/restaurant-client";
 import type { Restaurant } from "@/types/database";
 
@@ -18,7 +18,6 @@ export function WhatsAppCredentialsForm({ restaurant }: WhatsAppCredentialsFormP
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
 
   const [form, setForm] = useState({
     whatsapp_phone_number_id: restaurant.whatsapp_phone_number_id ?? "",
@@ -48,12 +47,6 @@ export function WhatsAppCredentialsForm({ restaurant }: WhatsAppCredentialsFormP
     }
   };
 
-  const handleCopyApiKey = async () => {
-    await navigator.clipboard.writeText(restaurant.api_key);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
   return (
     <Card className="p-6 bg-white">
       <div className="flex items-start gap-4 mb-6">
@@ -63,16 +56,14 @@ export function WhatsAppCredentialsForm({ restaurant }: WhatsAppCredentialsFormP
         <div className="flex-1">
           <h3 className="font-semibold text-base">WhatsApp Business API</h3>
           <p className="text-sm text-slate-500 mt-0.5">
-            Enter your Meta WhatsApp Business credentials. These are used by n8n to send campaigns on your behalf.
+            Enter your Meta WhatsApp Business credentials. Elevate uses them to send your campaigns from your own WhatsApp Business number.
           </p>
           <a
-            href="https://developers.facebook.com/docs/whatsapp/cloud-api/get-started"
-            target="_blank"
-            rel="noopener noreferrer"
+            href="#whatsapp-guide"
             className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline mt-1"
           >
-            How to get these credentials
-            <ExternalLink className="w-3 h-3" />
+            <BookOpen className="w-3 h-3" />
+            Step-by-step setup guide
           </a>
         </div>
       </div>
@@ -87,7 +78,7 @@ export function WhatsAppCredentialsForm({ restaurant }: WhatsAppCredentialsFormP
               value={form.whatsapp_phone_number_id}
               onChange={handleChange("whatsapp_phone_number_id")}
             />
-            <p className="text-xs text-slate-400">Found in Meta for Developers → WhatsApp → API Setup</p>
+            <p className="text-xs text-slate-400">Guide step 4: WhatsApp → API Setup</p>
           </div>
 
           <div className="space-y-1.5">
@@ -98,7 +89,7 @@ export function WhatsAppCredentialsForm({ restaurant }: WhatsAppCredentialsFormP
               value={form.whatsapp_business_account_id}
               onChange={handleChange("whatsapp_business_account_id")}
             />
-            <p className="text-xs text-slate-400">Your WhatsApp Business Account ID</p>
+            <p className="text-xs text-slate-400">Guide step 4: same page, under the Phone Number ID</p>
           </div>
         </div>
 
@@ -159,24 +150,8 @@ export function WhatsAppCredentialsForm({ restaurant }: WhatsAppCredentialsFormP
             onChange={handleChange("whatsapp_template_name")}
           />
           <p className="text-xs text-slate-400">
-            The exact name of your approved WhatsApp message template registered in Meta Business Manager.
-            Each restaurant must register their own template.
+            The exact name of your approved template (guide step 7), e.g. elevate_campaign.
           </p>
-        </div>
-
-        <div className="border-t pt-4">
-          <div className="flex items-center gap-2 mb-2">
-            <Key className="w-4 h-4 text-purple-600" />
-            <span className="text-sm font-medium">Your n8n API Key</span>
-          </div>
-          <p className="text-xs text-slate-500 mb-2">Use this key in your n8n workflow to authenticate webhook calls from this restaurant.</p>
-          <div className="flex items-center gap-2 bg-slate-50 rounded-md p-2">
-            <code className="text-xs font-mono flex-1 truncate text-slate-700">{restaurant.api_key}</code>
-            <Button variant="outline" size="sm" onClick={handleCopyApiKey}>
-              {copied ? <CheckCircle2 className="w-3.5 h-3.5 text-green-500" /> : <Copy className="w-3.5 h-3.5" />}
-              {copied ? "Copied" : "Copy"}
-            </Button>
-          </div>
         </div>
 
         <div className="flex items-center gap-3 pt-2">

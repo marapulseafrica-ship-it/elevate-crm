@@ -7,6 +7,7 @@ import { HelpCircle, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { WhatsAppCredentialsForm } from "@/components/settings/whatsapp-credentials-form";
+import { WhatsAppSetupGuide } from "@/components/settings/whatsapp-setup-guide";
 import { CheckinQrCard } from "@/components/settings/checkin-qr-card";
 import { CheckinLocationCard } from "@/components/settings/checkin-location-card";
 import { ProfilePictureUpload } from "@/components/settings/profile-picture-upload";
@@ -66,7 +67,19 @@ export default async function SettingsPage() {
           initialLng={restaurant.longitude ?? null}
         />
 
-        {/* WhatsApp Business API Credentials */}
+        {/* WhatsApp setup guide + credentials */}
+        <div id="whatsapp-guide" className="scroll-mt-20">
+          <WhatsAppSetupGuide
+            webhookUrl={`${process.env.NEXT_PUBLIC_BASE_URL ?? "https://elevate-crm-gamma.vercel.app"}/api/webhooks/whatsapp`}
+            verifyToken={process.env.WHATSAPP_VERIFY_TOKEN ?? "elevate_crm_verify_2024"}
+            status={{
+              phoneNumberId: !!restaurant.whatsapp_phone_number_id,
+              businessAccountId: !!restaurant.whatsapp_business_account_id,
+              accessToken: !!restaurant.whatsapp_access_token,
+              templateName: !!restaurant.whatsapp_template_name,
+            }}
+          />
+        </div>
         <WhatsAppCredentialsForm restaurant={restaurant} />
 
         {/* Notification Settings */}

@@ -110,8 +110,8 @@ const featureGuides = [
     title: "Settings",
     items: [
       "Update your restaurant profile (name, email, country, timezone) at any time.",
-      "WhatsApp Business API credentials are stored securely and used by the automation layer to send messages.",
-      "Your n8n API Key is unique to your restaurant — use it to authenticate webhook calls from n8n.",
+      "WhatsApp Business API credentials are stored securely and used to send campaigns from your own WhatsApp Business number.",
+      "Settings includes a step-by-step WhatsApp setup guide, from creating your Meta app to sending your first campaign.",
       "Notification preferences let you control which alerts you receive and via which channel.",
     ],
   },
@@ -126,12 +126,12 @@ const faqs = [
   {
     question: "What WhatsApp credentials do I need and where do I find them?",
     answer:
-      "You need four things from Meta for Developers (developers.facebook.com): (1) Phone Number ID — found under your WhatsApp app → API Setup. (2) Business Account ID (WABA ID). (3) App ID — your Meta App's identifier. (4) A permanent System User access token — create this in Meta Business Manager → System Users. Do not use the temporary 24-hour token.",
+      "Go to Settings → WhatsApp setup guide. It walks you through it visually: (1) Phone Number ID and (2) WhatsApp Business Account ID from your Meta app's WhatsApp → API Setup page, (3) a permanent System User access token from Meta Business Settings → System users (never the temporary 24-hour token), and (4) the name of your approved message template.",
   },
   {
     question: "Why is my campaign not sending?",
     answer:
-      "Check three things: (1) Your WhatsApp credentials are saved correctly in Settings. (2) Your message template name matches an approved template in Meta Business Manager. (3) The n8n workflow is running and the webhook URL points to your Elevate CRM API key. If customers are in the audience but no messages are going out, check the n8n execution log for errors.",
+      "Check four things: (1) All four WhatsApp items show ✓ in Settings → WhatsApp setup guide. (2) Your template is Approved in WhatsApp Manager and its language is plain 'English'. (3) A payment card is added in WhatsApp Manager. (4) Customer numbers include the country code. Open the campaign to see the exact error for any failed message.",
   },
   {
     question: "How do I add customers?",
@@ -141,17 +141,12 @@ const faqs = [
   {
     question: "What is the QR check-in and how does it work?",
     answer:
-      "The QR check-in is a simple web form unique to your restaurant. Place the QR code at your counter or table. When a customer scans it, they enter their name and phone number. This fires a webhook to n8n which registers them as a customer (or logs a new visit if they're returning) in Elevate CRM.",
+      "The QR check-in is a simple web form unique to your restaurant. Place the QR code at your counter or table. When a customer scans it, they enter their name and phone number. Elevate registers them as a customer (or logs a new visit if they're returning) in Elevate CRM.",
   },
   {
     question: "What message variables can I use in campaigns?",
     answer:
-      "Two variables are supported and substituted automatically at send time: {{customer_name}} inserts the recipient's name, and {{restaurant_name}} inserts your restaurant's name. Example: 'Hi {{customer_name}}, we miss you at {{restaurant_name}}!'",
-  },
-  {
-    question: "What is the n8n API key used for?",
-    answer:
-      "Your unique API key authenticates requests coming from your n8n automation workflows. It ensures that only your n8n instance can write campaign logs and visit records to your restaurant's data. Never share it publicly. You can find it in Settings → WhatsApp Business API → Your n8n API Key.",
+      "Two variables are supported and substituted automatically at send time: {{customer_name}} inserts the recipient's name, and {{restaurant_name}} inserts your restaurant's name. Your approved template already greets the customer by name and includes your restaurant name, so most messages don't need them.",
   },
   {
     question: "What do the subscription tiers include?",
