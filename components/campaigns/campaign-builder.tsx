@@ -1,5 +1,6 @@
 "use client";
 
+import { friendlyDbError } from "@/lib/subscription";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
@@ -145,16 +146,22 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
 
     if (error || !inserted?.length) {
       setSaving(false);
-      showToast("error", error?.message ?? "Failed to create campaign");
+      showToast("error", friendlyDbError(error?.message ?? "Failed to create campaign"));
       return;
     }
 
     // Trigger Inngest — fires immediately or at scheduledAt
-    await fetch("/api/campaigns/trigger", {
+    const triggerRes = await fetch("/api/campaigns/trigger", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ campaignId: inserted[0].id }),
     });
+    if (!triggerRes.ok) {
+      const t = await triggerRes.json().catch(() => ({}));
+      setSaving(false);
+      showToast("error", t?.error ?? "Could not start the campaign.");
+      return;
+    }
 
     setSaving(false);
     resetForm();

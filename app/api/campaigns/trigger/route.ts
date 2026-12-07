@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { inngest } from "@/inngest/client";
+import { getCurrentRestaurant } from "@/lib/queries/restaurant";
+import { isSubscriptionExpired } from "@/lib/subscription";
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -8,6 +10,10 @@ const supabaseAdmin = createClient(
 );
 
 export async function POST(req: NextRequest) {
+  // Only the signed-in owner of the campaign's restaurant can start it
+  const restaurant = await getCurrentRestaurant();
+  if (!restaurant) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+
   let body: any;
   try {
     body = await req.json();
@@ -27,8 +33,12 @@ export async function POST(req: NextRequest) {
     .eq("id", campaignId)
     .single();
 
-  if (error || !campaign) {
+  if (error || !campaign || campaign.restaurant_id !== restaurant.id) {
     return NextResponse.json({ error: "Campaign not found" }, { status: 404 });
+  }
+
+  if (isSubscriptionExpired(restaurant)) {
+    return NextResponse.json({ error: "Your subscription has expired. Renew in Billing to send campaigns." }, { status: 402 });
   }
 
   if (!["scheduled", "draft"].includes(campaign.status)) {

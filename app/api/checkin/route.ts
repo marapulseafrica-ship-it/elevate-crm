@@ -118,6 +118,13 @@ export async function POST(req: NextRequest) {
     .upsert(upsertPayload, { onConflict: "restaurant_id,phone", ignoreDuplicates: false })
     .select("id, total_visits");
 
+  if (upsertErr?.message?.includes("CUSTOMER_LIMIT_REACHED")) {
+    return NextResponse.json(
+      { success: false, error: "Sorry, this restaurant can't register new guests right now. Please let a staff member know." },
+      { status: 403 }
+    );
+  }
+
   if (upsertErr || !customers?.length) {
     return NextResponse.json(
       { success: false, error: upsertErr?.message ?? "Could not save customer — no row returned" },

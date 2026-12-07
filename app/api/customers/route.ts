@@ -4,6 +4,7 @@ import { getCurrentRestaurant } from "@/lib/queries/restaurant";
 import { createClient } from "@/lib/supabase/server";
 import { getPlanLimits, isSuperAdmin, type PlanTier } from "@/lib/plans";
 import { normalisePhone, isPlausiblePhone } from "@/lib/phone";
+import { friendlyDbError } from "@/lib/subscription";
 
 const supabaseAdmin = createAdmin(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -76,7 +77,7 @@ export async function POST(req: NextRequest) {
     .single();
 
   if (error || !customer) {
-    return NextResponse.json({ error: error?.message ?? "Could not save the customer." }, { status: 500 });
+    return NextResponse.json({ error: friendlyDbError(error?.message ?? "Could not save the customer.") }, { status: error?.message?.includes("LIMIT") ? 403 : 500 });
   }
 
   if (visitedToday) {

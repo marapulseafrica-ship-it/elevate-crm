@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { PLANS, getMonthsForPlan, type PlanTier } from "@/lib/plans";
 import { sendEmail } from "@/lib/email";
+import { getCurrentRestaurant } from "@/lib/queries/restaurant";
 import { convertUsd } from "@/lib/fx";
 import { formatMoney, getCountry } from "@/lib/countries";
 
@@ -15,9 +16,16 @@ const ADMIN_URL = process.env.ADMIN_DASHBOARD_URL ?? "https://elevate-admin.verc
 const SUPER_ADMIN_EMAIL = process.env.NEXT_PUBLIC_SUPER_ADMIN_EMAIL ?? "danielkimara7@gmail.com";
 
 export async function POST(req: NextRequest) {
-  const { plan, restaurantId, customerTxId, renewalPhone, consentGiven } = await req.json();
+  const owner = await getCurrentRestaurant();
+  if (!owner) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
-  if (!plan || !restaurantId || !customerTxId) {
+  const { plan, restaurantId: requestedId, customerTxId, renewalPhone, consentGiven } = await req.json();
+  if (requestedId && requestedId !== owner.id) {
+    return NextResponse.json({ error: "You can only pay for your own restaurant" }, { status: 403 });
+  }
+  const restaurantId = owner.id;
+
+  if (!plan || !customerTxId) {
     return NextResponse.json({ error: "plan, restaurantId, and customerTxId are required" }, { status: 400 });
   }
 

@@ -5,8 +5,9 @@ import { dailyAlerts } from "@/inngest/functions/daily-alerts";
 import { weeklyReport } from "@/inngest/functions/weekly-report";
 import { extractPromo } from "@/inngest/functions/extract-promo";
 import { biweeklySummary } from "@/inngest/functions/biweekly-summary";
+import { expireSubscriptions } from "@/inngest/functions/expire-subscriptions";
 
 export const { GET, POST, PUT } = serve({
   client: inngest,
-  functions: [sendCampaign, dailyAlerts, weeklyReport, extractPromo, biweeklySummary],
+  functions: [sendCampaign, dailyAlerts, weeklyReport, extractPromo, biweeklySummary, expireSubscriptions],
 });

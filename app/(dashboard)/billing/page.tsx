@@ -1,3 +1,4 @@
+import { isSubscriptionExpired } from "@/lib/subscription";
 import { Header } from "@/components/dashboard/header";
 import { Card } from "@/components/ui/card";
 import { getCurrentRestaurant } from "@/lib/queries/restaurant";
@@ -23,7 +24,7 @@ export default async function BillingPage() {
 
   const superAdmin = isSuperAdmin(user?.email);
   const tier = (restaurant.subscription_tier ?? "starter") as PlanTier;
-  const isExpired = !superAdmin && (restaurant.subscription_status === "expired" || restaurant.subscription_status === "cancelled");
+  const isExpired = !superAdmin && isSubscriptionExpired(restaurant);
 
   const [{ data: payments }, { data: pendingPayments }] = await Promise.all([
     supabaseAdmin

@@ -1,3 +1,5 @@
+import { headers } from "next/headers";
+import { isSubscriptionExpired } from "@/lib/subscription";
 import { Sidebar } from "@/components/dashboard/sidebar";
 import { SidebarProvider } from "@/components/dashboard/sidebar-context";
 import { getCurrentRestaurant } from "@/lib/queries/restaurant";
@@ -73,7 +75,15 @@ WHERE slug = 'pizza-palace';`}
   }
  
   const superAdmin = isSuperAdmin(user.email);
-  const isExpired = !superAdmin && (restaurant.subscription_status === "expired" || restaurant.subscription_status === "cancelled");
+  const isExpired = !superAdmin && isSubscriptionExpired(restaurant);
+
+  // Expired: only Billing, Settings, Help and Notifications stay open until they renew.
+  // (Customer check-ins and menu orders keep working so diners aren't affected.)
+  if (isExpired) {
+    const path = headers().get("x-pathname") ?? "";
+    const open = ["/billing", "/settings", "/help", "/notifications"];
+    if (!open.some((p) => path === p || path.startsWith(p + "/"))) redirect("/billing?expired=1");
+  }
 
   return (
     <SidebarProvider>

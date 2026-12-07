@@ -1,0 +1,4 @@
+-- Applied 2026-12-08 via Supabase migrations:
+--   security_fixes_limits_expiry_agents  (plan limit + expiry triggers, expire_subscriptions(), agent approval)
+--   security_lock_definer_functions      (admin/internal RPCs: service role only; analytics RPCs: security invoker, no anon)
+-- See the Supabase migration history for the exact SQL.

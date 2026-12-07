@@ -15,6 +15,12 @@ const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? "https://elevate-crm-gamma.
 
 // Test-only route — triggers biweekly summary for all active restaurants immediately
 export async function POST() {
+  const { createClient: createSessionClient } = await import("@/lib/supabase/server");
+  const { data: { user } } = await createSessionClient().auth.getUser();
+  const { isSuperAdmin } = await import("@/lib/plans");
+  if (!user || !isSuperAdmin(user.email)) {
+    return NextResponse.json({ error: "Admins only" }, { status: 403 });
+  }
   const { data: restaurants } = await supabaseAdmin
     .from("restaurants")
     .select("id, name, email, notification_preferences, country")

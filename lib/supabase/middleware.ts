@@ -2,6 +2,8 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
  
 export async function updateSession(request: NextRequest) {
+  // lets server layouts know which page is open (used to lock expired accounts)
+  request.headers.set("x-pathname", request.nextUrl.pathname);
   let response = NextResponse.next({ request: { headers: request.headers } });
  
   const supabase = createServerClient(
@@ -39,6 +41,10 @@ export async function updateSession(request: NextRequest) {
     path.startsWith("/campaigns") ||
     path.startsWith("/analytics") ||
     path.startsWith("/settings") ||
+    path === "/menu" ||
+    path.startsWith("/billing") ||
+    path.startsWith("/help") ||
+    path.startsWith("/notifications") ||
     path.startsWith("/agent") ||
     path.startsWith("/sales-agents");
  

@@ -1,4 +1,10 @@
 import { createClient } from "@/lib/supabase/server";
+import { createClient as createServiceClient } from "@supabase/supabase-js";
+
+// Agent reporting functions are locked to the server key in the database.
+// Callers only ever pass the signed-in agent's own id (from getCurrentAgent).
+const serviceDb = () =>
+  createServiceClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
 import type {
   SalesAgent,
   AgentLead,
@@ -68,7 +74,7 @@ export async function getAgentPayouts(agentId: string): Promise<AgentPayout[]> {
 }
 
 export async function getAgentMonthSummary(agentId: string, month?: string): Promise<AgentMonthSummary> {
-  const supabase = createClient();
+  const supabase = serviceDb();
   const targetMonth = month ?? new Date().toISOString().slice(0, 7) + "-01";
   const { data } = await supabase.rpc("get_agent_month_summary", {
     p_agent_id: agentId,
@@ -87,7 +93,7 @@ export async function getAgentMonthSummary(agentId: string, month?: string): Pro
 }
 
 export async function getAgentEarningsSummary(agentId: string): Promise<AgentEarningsSummary> {
-  const supabase = createClient();
+  const supabase = serviceDb();
   const { data } = await supabase.rpc("get_agent_earnings_summary", { p_agent_id: agentId });
   return (data ?? {
     total_calls: 0,
@@ -102,7 +108,7 @@ export async function getAgentEarningsSummary(agentId: string): Promise<AgentEar
 }
 
 export async function getAllClaimedRestaurants(month?: string): Promise<ClaimedRestaurantRow[]> {
-  const supabase = createClient();
+  const supabase = serviceDb();
   const targetMonth = month ?? new Date().toISOString().slice(0, 7) + "-01";
   const { data } = await supabase.rpc("get_all_claimed_restaurants", { p_month: targetMonth });
   return (data ?? []) as ClaimedRestaurantRow[];
@@ -110,7 +116,7 @@ export async function getAllClaimedRestaurants(month?: string): Promise<ClaimedR
 
 // Admin-only
 export async function getAllAgentsAdminOverview(): Promise<AgentAdminRow[]> {
-  const supabase = createClient();
+  const supabase = serviceDb();
   const { data, error } = await supabase.rpc("get_agents_admin_overview");
   if (error) {
     console.error("Admin overview error:", error);

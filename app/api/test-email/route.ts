@@ -2,6 +2,12 @@ import { NextResponse } from "next/server";
 import { Resend } from "resend";
 
 export async function GET() {
+  const { createClient: createSessionClient } = await import("@/lib/supabase/server");
+  const { data: { user } } = await createSessionClient().auth.getUser();
+  const { isSuperAdmin } = await import("@/lib/plans");
+  if (!user || !isSuperAdmin(user.email)) {
+    return NextResponse.json({ error: "Admins only" }, { status: 403 });
+  }
   const apiKey = process.env.RESEND_API_KEY;
   const adminEmail = process.env.NEXT_PUBLIC_SUPER_ADMIN_EMAIL ?? "danielkimara7@gmail.com";
 
