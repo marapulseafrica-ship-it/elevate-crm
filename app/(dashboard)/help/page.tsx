@@ -187,7 +187,7 @@ const faqs = [
   {
     question: "Why do customers need to confirm on WhatsApp?",
     answer:
-      "So nobody can sign up someone else's number. Messaging people who never agreed gets businesses reported, and Meta can then limit or ban your WhatsApp number. After checking in, customers tap 'Get offers on WhatsApp' and press Send, and Elevate replies to confirm. They can reply STOP at any time (and START to rejoin). This needs the App Secret added in Settings.",
+      "So nobody can sign up someone else's number. Messaging people who never agreed gets businesses reported, and Meta can then limit or ban your WhatsApp number. After checking in (and on the menu, if they skipped it) customers tap 'Get offers on WhatsApp' and press Send, and Elevate replies to confirm. They can reply STOP at any time (and START to rejoin). This needs the App Secret added in Settings.",
   },
   {
     question: "What does 'Returned' mean on a campaign?",

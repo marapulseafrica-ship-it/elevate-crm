@@ -1,6 +1,7 @@
 import { currencyFor } from "@/lib/countries";
 import { notFound, redirect } from "next/navigation";
 import { verifyCheckinPass } from "@/lib/checkin-pass";
+import { getOrCreateOptin } from "@/lib/optin";
 import { createClient } from "@supabase/supabase-js";
 import { MenuView } from "@/components/checkin/menu-view";
 import type { MenuCategory, MenuItem, MenuPromotion } from "@/types/database";
@@ -18,7 +19,7 @@ interface Props {
 export default async function MenuPage({ params, searchParams }: Props) {
   const { data: restaurant } = await supabaseAdmin
     .from("restaurants")
-    .select("id, name, logo_url, is_active, google_review_url, country")
+    .select("id, name, logo_url, is_active, google_review_url, country, whatsapp_phone_number_id, whatsapp_access_token, whatsapp_app_secret")
     .eq("slug", params.slug)
     .single();
 
@@ -30,11 +31,14 @@ export default async function MenuPage({ params, searchParams }: Props) {
 
   const { data: customer } = await supabaseAdmin
     .from("customers_with_segment")
-    .select("id, name, phone, segment")
+    .select("id, name, phone, segment, opted_in_whatsapp")
     .eq("id", pass.c)
     .eq("restaurant_id", restaurant.id)
     .maybeSingle();
   if (!customer) redirect(`/c/${params.slug}`);
+
+  // Not opted in yet? Offer the WhatsApp opt-in on the menu too.
+  const optin = customer.opted_in_whatsapp ? null : await getOrCreateOptin(supabaseAdmin, restaurant, customer.id);
 
   const [{ data: categories }, { data: items }, { data: promotions }] = await Promise.all([
     supabaseAdmin
@@ -82,6 +86,7 @@ export default async function MenuPage({ params, searchParams }: Props) {
       promotions={activePromos as MenuPromotion[]}
       customerSegment={customerSegment}
       pass={searchParams.t!}
+      optinLink={optin?.link ?? null}
     />
   );
 }

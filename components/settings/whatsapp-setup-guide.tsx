@@ -326,7 +326,7 @@ export function WhatsAppSetupGuide({ webhookUrl, verifyToken, status }: Props) {
         {/* ─── Part 5: campaigns ─── */}
         <Section id="p5" open={open === "p5"} onToggle={toggle} badge="PART 5" title="Send your first campaign" subtitle="Takes under a minute once you're set up">
           <Step n={10} icon={QrCode} title="Collect customers with your QR code">
-            Print the <b>Check-in QR code</b> (further up on this page) and put it on tables and at the till. After checking in, customers tap <b>&quot;Get offers on WhatsApp&quot;</b> and press Send. That confirms the number is theirs and that they want your offers. Only confirmed customers receive campaigns, and anyone can reply <b>STOP</b> to unsubscribe.
+            Print the <b>Check-in QR code</b> (further up on this page) and put it on tables and at the till. After checking in, customers tap <b>&quot;Get offers on WhatsApp&quot;</b> and press Send. The same button shows on the menu and after ordering until they join. That confirms the number is theirs and that they want your offers. Only confirmed customers receive campaigns, and anyone can reply <b>STOP</b> to unsubscribe.
             <Tip>Encourage it at the table: &quot;Tap the green button after you check in to get our weekly specials.&quot;</Tip>
           </Step>
           <Step n={11} icon={Megaphone} title="Build the campaign">

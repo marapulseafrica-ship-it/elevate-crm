@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react";
 import type { MenuCategory, MenuItem, MenuPromotion } from "@/types/database";
-import { ShoppingCart, Plus, Minus, Trash2, CheckCircle, UtensilsCrossed, Star, ExternalLink } from "lucide-react";
+import { ShoppingCart, Plus, Minus, Trash2, CheckCircle, UtensilsCrossed, Star, ExternalLink, X } from "lucide-react";
 
 interface CartItem {
   itemId: string;
@@ -25,6 +25,7 @@ interface Props {
   promotions: MenuPromotion[];
   customerSegment: string;
   pass: string;
+  optinLink?: string | null;
 }
 
 function applyPromo(
@@ -94,7 +95,35 @@ function getUpsells(cart: CartItem[], items: MenuItem[], categories: MenuCategor
   return suggestions.slice(0, 2);
 }
 
-export function MenuView({ currency = "ZMW", restaurantName, logoUrl, slug, restaurantId, googleReviewUrl, customerName, phone, categories, items, promotions, customerSegment, pass }: Props) {
+function WhatsAppOptinBanner({ link, restaurantName, onDismiss }: { link: string; restaurantName: string; onDismiss?: () => void }) {
+  return (
+    <div className="mx-4 mt-3 rounded-xl border border-green-200 bg-green-50 p-3 flex items-center gap-3">
+      <div className="w-9 h-9 rounded-full bg-[#128C7E] text-white flex items-center justify-center shrink-0">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4a.5.5 0 0 0 0-.4l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.9 11.9 0 0 0 4.5 4c1.7.7 2.4.8 3.2.7a2.8 2.8 0 0 0 1.8-1.3 2.3 2.3 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3z"/></svg>
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-semibold text-green-900 leading-tight">Get offers from {restaurantName}</p>
+        <p className="text-xs text-green-800">Tap, then press Send in WhatsApp. Reply STOP anytime.</p>
+      </div>
+      <a
+        href={link}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="shrink-0 bg-[#128C7E] hover:bg-[#0e6f64] text-white text-xs font-semibold px-3 py-2 rounded-lg"
+      >
+        Join
+      </a>
+      {onDismiss && (
+        <button type="button" onClick={onDismiss} aria-label="Dismiss" className="shrink-0 text-green-700/70 hover:text-green-900 p-1">
+          <X className="w-4 h-4" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function MenuView({ currency = "ZMW", restaurantName, logoUrl, slug, restaurantId, googleReviewUrl, customerName, phone, categories, items, promotions, customerSegment, pass, optinLink = null }: Props) {
+  const [optinDismissed, setOptinDismissed] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [activeCategory, setActiveCategory] = useState<string>(categories[0]?.id ?? "all");
   const [step, setStep] = useState<"browse" | "cart" | "confirm" | "done">("browse");
@@ -238,6 +267,12 @@ export function MenuView({ currency = "ZMW", restaurantName, logoUrl, slug, rest
               <span className="text-orange-600">{currency} {cartTotal.toFixed(2)}</span>
             </div>
           </div>
+
+          {optinLink && (
+            <div className="-mx-4 mb-4 text-left">
+              <WhatsAppOptinBanner link={optinLink} restaurantName={restaurantName} />
+            </div>
+          )}
 
           {/* Feedback section */}
           {!feedbackSubmitted ? (
@@ -427,6 +462,10 @@ export function MenuView({ currency = "ZMW", restaurantName, logoUrl, slug, rest
           </button>
         )}
       </div>
+
+      {optinLink && !optinDismissed && (
+        <WhatsAppOptinBanner link={optinLink} restaurantName={restaurantName} onDismiss={() => setOptinDismissed(true)} />
+      )}
 
       {/* Category pills */}
       <div className="bg-white border-b px-4 py-2 flex gap-2 overflow-x-auto scrollbar-hide">

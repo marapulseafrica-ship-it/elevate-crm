@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { normalisePhone } from "@/lib/phone";
 import { signCheckinPass, localDate, clientIp } from "@/lib/checkin-pass";
-import { getBusinessNumber, makeOptinCode } from "@/lib/whatsapp";
+import { getOrCreateOptin } from "@/lib/optin";
 
 const NEW_CUSTOMERS_PER_IP_PER_HOUR = 20;
 import { createClient } from "@supabase/supabase-js";
@@ -346,20 +346,6 @@ export async function POST(req: NextRequest) {
   });
 }
 
-// "Get offers on WhatsApp": a wa.me link to the restaurant's number with a one-time code.
-// When the customer sends it, the WhatsApp webhook confirms the number really is theirs.
-// Only offered when the restaurant's WhatsApp (incl. App Secret for signed webhooks) is set up.
-async function createOptin(restaurant: any, customerId: string): Promise<{ link: string; code: string } | null> {
-  if (!restaurant.whatsapp_phone_number_id || !restaurant.whatsapp_access_token || !restaurant.whatsapp_app_secret) return null;
-  const businessNumber = await getBusinessNumber(restaurant);
-  if (!businessNumber) return null;
-  const code = makeOptinCode();
-  const { error } = await supabaseAdmin.from("whatsapp_optin_codes").insert({
-    code,
-    restaurant_id: restaurant.id,
-    customer_id: customerId,
-  });
-  if (error) return null;
-  const text = `Hi ${restaurant.name}! Please send me your offers on WhatsApp. Code: ${code}`;
-  return { code, link: `https://wa.me/${businessNumber}?text=${encodeURIComponent(text)}` };
+async function createOptin(restaurant: any, customerId: string) {
+  return getOrCreateOptin(supabaseAdmin, restaurant, customerId);
 }
