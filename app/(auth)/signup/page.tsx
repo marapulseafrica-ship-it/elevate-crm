@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -17,6 +17,14 @@ export default function SignupPage() {
   const [restaurantName, setRestaurantName] = useState("");
   const [whatsappNumber, setWhatsappNumber] = useState("");
   const [country, setCountry] = useState<CountryCode | "">("");
+  const [referralCode, setReferralCode] = useState("");
+  const [codeFromLink, setCodeFromLink] = useState(false);
+
+  // Agent sign-up links look like /signup?ref=EA12345
+  useEffect(() => {
+    const ref = new URLSearchParams(window.location.search).get("ref");
+    if (ref) { setReferralCode(ref.toUpperCase().trim()); setCodeFromLink(true); }
+  }, []);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
@@ -70,6 +78,15 @@ export default function SignupPage() {
       setError(`Account created, but restaurant setup failed: ${restError.message}`);
       setLoading(false);
       return;
+    }
+
+    // Link this restaurant to the agent who brought it in
+    if (referralCode.trim()) {
+      const { data: claim } = await supabase.rpc("claim_referral", { p_code: referralCode.trim() });
+      if (claim && !(claim as any).ok && (claim as any).error === "invalid_code") {
+        // Account is created; let them know the code didn't match and they can add it in Settings
+        window.alert("Your account is ready, but that agent code wasn't recognised. You can add it later in Settings.");
+      }
     }
 
     router.push("/dashboard");
@@ -146,6 +163,20 @@ export default function SignupPage() {
                 minLength={6}
                 required
               />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="ref">Agent code <span className="text-muted-foreground font-normal">(optional)</span></Label>
+              <Input
+                id="ref"
+                placeholder="e.g. EA72BD8"
+                value={referralCode}
+                onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                readOnly={codeFromLink}
+                className={codeFromLink ? "bg-emerald-50 border-emerald-200" : ""}
+              />
+              <p className="text-xs text-muted-foreground">
+                {codeFromLink ? "✓ Added from your agent's link" : "If an ElevateAI agent helped you, enter their code"}
+              </p>
             </div>
             {error && (
               <div className="text-sm text-red-600 bg-red-50 p-3 rounded-md">{error}</div>
