@@ -3,7 +3,7 @@ import { normalisePhone } from "@/lib/phone";
 import { signCheckinPass, localDate, clientIp } from "@/lib/checkin-pass";
 import { getOrCreateOptin } from "@/lib/optin";
 
-const NEW_CUSTOMERS_PER_IP_PER_HOUR = 20;
+const NEW_CUSTOMERS_PER_IP_PER_HOUR = 50;
 import { createClient } from "@supabase/supabase-js";
 import { sendEmail } from "@/lib/email";
 import { checkinEmail, customerMilestoneEmail, visitMilestoneEmail } from "@/lib/email-templates";
@@ -117,15 +117,26 @@ export async function POST(req: NextRequest) {
   } else {
     // Limit how many NEW customers one network can register per hour (stops scripted fake sign-ups)
     const ip = clientIp(req.headers);
-    const { count: recent } = await supabaseAdmin
+    const windowStart = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const { data: recentRows, count: recent } = await supabaseAdmin
       .from("checkin_rate_log")
-      .select("id", { count: "exact", head: true })
+      .select("created_at", { count: "exact" })
       .eq("restaurant_id", restaurant.id)
       .eq("ip", ip)
-      .gte("created_at", new Date(Date.now() - 60 * 60 * 1000).toISOString());
+      .gte("created_at", windowStart)
+      .order("created_at", { ascending: true })
+      .limit(1);
     if ((recent ?? 0) >= NEW_CUSTOMERS_PER_IP_PER_HOUR) {
+      // The window frees up one hour after the oldest sign-up in it
+      const resetAt = new Date(new Date(recentRows![0].created_at).getTime() + 60 * 60 * 1000);
+      const resetTime = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit" }).format(resetAt);
       return NextResponse.json(
-        { success: false, error: "Too many new sign-ups from this network. Please ask a staff member for help." },
+        {
+          success: false,
+          error: `This Wi-Fi network has reached its limit of ${NEW_CUSTOMERS_PER_IP_PER_HOUR} new sign-ups per hour. New sign-ups open again at ${resetTime}. You can also switch to mobile data and try now, or ask a staff member.`,
+          limit: NEW_CUSTOMERS_PER_IP_PER_HOUR,
+          reset_at: resetAt.toISOString(),
+        },
         { status: 429 }
       );
     }

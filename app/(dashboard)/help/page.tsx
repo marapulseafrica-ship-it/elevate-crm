@@ -93,6 +93,7 @@ const featureGuides = [
       "Step 1 — Audience: All, Loyal, New, or Inactive (30 days+). The count shows how many customers will receive it.",
       "Step 2 — Type: Win Back Customers, Send Promotion, or Reward Loyal Customers.",
       "Step 3 — Name & message: give it a name and write your offer. Your approved WhatsApp template adds the customer's name and your restaurant name automatically.",
+      "Menu offer (optional): tick 'Add a menu offer'. Elevate reads your message (e.g. '20% off all chicken'), fills in 20% and selects every chicken dish. Adjust the dishes or choose Whole menu. The discount appears on the menu and is charged at checkout, but only for customers who received this campaign, until it ends.",
       "Step 4 — Duration: how long Elevate tracks customers who come back (1 week, 2 weeks, 30 days, 3 months or custom).",
       "Step 5 — Schedule (optional): pick a date and time, or skip it and press Send Now.",
       "Results show Sent, Delivered, Failed and Returned (customers who came back during the campaign), plus orders from returning customers.",
@@ -107,7 +108,7 @@ const featureGuides = [
       "After checking in, customers see your digital menu on their phone and can place an order for their table.",
       "Menu Items: add dishes with prices, categories and photos, and switch items on or off.",
       "Orders: new orders appear here with a badge; update their status as you prepare and serve them.",
-      "Promotions: create a percentage or fixed discount on chosen items, for everyone or one customer group, with an expiry date. Customers see it on the menu.",
+      "Promotions: create a percentage or fixed discount on chosen items, for everyone or one customer group, with an expiry date. Customers see it on the menu. Offers attached to campaigns also appear here, labelled 'Campaign offer'.",
       "Feedback: customers rate their order. Ratings of 4–5 stars are invited to leave a Google review (add your link in Settings).",
       "AI Insights suggest what to promote based on your orders (Pro plan and above). Menu & Orders needs the Basic plan or higher.",
     ],
@@ -188,6 +189,11 @@ const faqs = [
     question: "Why do customers need to confirm on WhatsApp?",
     answer:
       "So nobody can sign up someone else's number. Messaging people who never agreed gets businesses reported, and Meta can then limit or ban your WhatsApp number. After checking in (and on the menu, if they skipped it) customers tap 'Get offers on WhatsApp' and press Send, and Elevate replies to confirm. They can reply STOP at any time (and START to rejoin). This needs the App Secret added in Settings.",
+  },
+  {
+    question: "How do campaign discounts work on the menu?",
+    answer:
+      "When you build a campaign, tick 'Add a menu offer'. Elevate picks up the discount and the dishes from your message (you can change them). When the campaign is sent, the offer goes live automatically. Only customers who received that campaign see the discounted prices on the menu, and the discount is applied to their order total. It stops when the campaign duration ends. Your other menu promotions keep working as before for the customer groups you chose.",
   },
   {
     question: "What does 'Returned' mean on a campaign?",

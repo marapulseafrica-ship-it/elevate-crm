@@ -1,6 +1,7 @@
 "use client";
 
 import { friendlyDbError } from "@/lib/subscription";
+import { CampaignOffer, EMPTY_OFFER, offerIsValid, type CampaignOfferValue, type OfferMenuItem } from "@/components/campaigns/campaign-offer";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
@@ -18,6 +19,8 @@ interface Props {
   templates: MessageTemplate[];
   segmentCounts: Record<string, number>;
   campaignLimitReached?: boolean;
+  menuItems?: OfferMenuItem[];
+  currency?: string;
 }
 
 const audiences = [
@@ -49,13 +52,14 @@ function minDatetime(): string {
   return new Date(Date.now() + 60_000).toISOString().slice(0, 16);
 }
 
-export function CampaignBuilder({ restaurantId, restaurantName, templates, segmentCounts, campaignLimitReached = false }: Props) {
+export function CampaignBuilder({ restaurantId, restaurantName, templates, segmentCounts, campaignLimitReached = false, menuItems = [], currency = "ZMW" }: Props) {
   const router = useRouter();
   const [selectedAudience, setSelectedAudience] = useState<AudienceSegment>("all");
   const [selectedType, setSelectedType]         = useState<CampaignType>("promotion");
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
   const [campaignName, setCampaignName]         = useState("");
   const [messageBody, setMessageBody]           = useState("");
+  const [offer, setOffer]                       = useState<CampaignOfferValue>(EMPTY_OFFER);
 
   // duration (required)
   const [durationDays, setDurationDays]         = useState<number>(30);
@@ -85,7 +89,7 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
     }
   };
 
-  const previewMessage = `Hi John, thank you for being a valued customer at ${restaurantName}. ${messageBody.trim()} We hope to see you soon!`;
+  const previewMessage = `Hi John, here's a message from ${restaurantName}: ${messageBody.trim()} Reply STOP to stop receiving offers.`;
 
   const audienceCount = segmentCounts[selectedAudience] || 0;
 
@@ -112,6 +116,10 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
     }
     if (scheduleMode === "later" && !scheduledAt) {
       showToast("error", "Please choose a send date and time.");
+      return;
+    }
+    if (!offerIsValid(offer)) {
+      showToast("error", "Please finish the menu offer: set a discount and pick dishes (or untick it).");
       return;
     }
 
@@ -154,7 +162,12 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
     const triggerRes = await fetch("/api/campaigns/trigger", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ campaignId: inserted[0].id }),
+      body: JSON.stringify({
+        campaignId: inserted[0].id,
+        offer: offer.enabled
+          ? { type: offer.type, value: Number(offer.value), wholeMenu: offer.wholeMenu, itemIds: offer.itemIds }
+          : null,
+      }),
     });
     if (!triggerRes.ok) {
       const t = await triggerRes.json().catch(() => ({}));
@@ -298,6 +311,11 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
               <p className="text-sm text-slate-700">{previewMessage}</p>
             </div>
           )}
+        </div>
+
+        {/* Menu offer (optional) — tied to Step 3's message */}
+        <div className="mb-6">
+          <CampaignOffer message={messageBody} items={menuItems} currency={currency} value={offer} onChange={setOffer} />
         </div>
 
         {/* Step 4 — Campaign Duration (required) */}

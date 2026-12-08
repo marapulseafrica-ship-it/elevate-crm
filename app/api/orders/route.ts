@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
   }
 
   const { pass: passToken, slug, table_number, items, notes } = body ?? {};
-  let promotion_id: string | null = body?.promotion_id ?? null;
+
 
   if (!slug || !table_number?.trim() || !Array.isArray(items) || items.length === 0) {
     return NextResponse.json(
@@ -76,18 +76,38 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: "You've placed several orders already. Please ask a staff member for help." }, { status: 429 });
   }
 
-  // A promotion only counts if it's this restaurant's, live, and meant for this customer's group
-  if (promotion_id) {
-    const { data: promo } = await supabaseAdmin
+  // Offers this customer may use (same rules as the menu): restaurant promotions for their group,
+  // plus campaign offers from campaigns they actually received. Never trust the browser's choice.
+  const nowIso = new Date().toISOString();
+  const [{ data: livePromos }, { data: received }] = await Promise.all([
+    supabaseAdmin
       .from("menu_promotions")
-      .select("id, is_active, expires_at, eligible_segment")
-      .eq("id", promotion_id)
+      .select("id, expires_at, eligible_segment, campaign_id, discount_type, discount_value, applicable_items")
       .eq("restaurant_id", restaurant.id)
-      .maybeSingle();
-    const live = promo?.is_active && (!promo.expires_at || new Date(promo.expires_at) > new Date());
-    const eligible = promo && (!promo.eligible_segment || promo.eligible_segment === "all" || promo.eligible_segment === customer.segment);
-    if (!live || !eligible) promotion_id = null;
-  }
+      .eq("is_active", true),
+    supabaseAdmin
+      .from("campaign_logs").select("campaign_id")
+      .eq("customer_id", customer.id).eq("restaurant_id", restaurant.id).neq("status", "failed"),
+  ]);
+  const receivedCampaigns = new Set((received ?? []).map((r: any) => r.campaign_id));
+  const usablePromos = (livePromos ?? []).filter((p: any) => {
+    if (p.expires_at && p.expires_at <= nowIso) return false;
+    if (p.campaign_id) return receivedCampaigns.has(p.campaign_id);
+    return !p.eligible_segment || p.eligible_segment === "all" || p.eligible_segment === customer.segment;
+  });
+  const bestPrice = (price: number, itemId: string): { price: number; promoId: string | null } => {
+    let out = { price, promoId: null as string | null };
+    for (const p of usablePromos as any[]) {
+      const items: string[] = p.applicable_items ?? [];
+      if (items.length > 0 && !items.includes(itemId)) continue;
+      const v = Number(p.discount_value);
+      const discounted = p.discount_type === "percent" ? price * (1 - v / 100) : Math.max(0, price - v);
+      const rounded = Math.round(discounted * 100) / 100;
+      if (rounded < out.price) out = { price: rounded, promoId: p.id };
+    }
+    return out;
+  };
+  const savingsByPromo = new Map<string, number>();
 
   // Find the most recent active campaign this customer was attributed to (within last 24 h).
   // This links the order to the campaign that drove the visit.
@@ -134,12 +154,15 @@ export async function POST(req: NextRequest) {
     const menuItem = itemMap.get(input.menu_item_id);
     if (!menuItem || !menuItem.is_available) continue;
     const qty = Math.max(1, Math.floor(input.qty));
-    const subtotal = menuItem.price * qty;
+    // Best offer this customer is entitled to for this dish
+    const { price: unitPrice, promoId } = bestPrice(Number(menuItem.price), menuItem.id);
+    if (promoId) savingsByPromo.set(promoId, (savingsByPromo.get(promoId) ?? 0) + (Number(menuItem.price) - unitPrice) * qty);
+    const subtotal = unitPrice * qty;
     totalAmount += subtotal;
     lineItems.push({
       menu_item_id: menuItem.id,
       item_name: menuItem.name,
-      item_price: menuItem.price,
+      item_price: unitPrice,
       quantity: qty,
       subtotal,
     });
@@ -148,6 +171,9 @@ export async function POST(req: NextRequest) {
   if (lineItems.length === 0) {
     return NextResponse.json({ success: false, error: "All selected items are unavailable" }, { status: 400 });
   }
+
+  // Record the offer that saved the most on this order (for Promo ROI)
+  const promotion_id = Array.from(savingsByPromo.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 
   // Insert order
   const { data: order, error: orderErr } = await supabaseAdmin

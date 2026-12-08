@@ -63,13 +63,23 @@ export default async function MenuPage({ params, searchParams }: Props) {
   const phone = customer.phone ?? "";
   const customerSegment = customer.segment ?? "new";
 
-  // Only send promotions that are live AND meant for this customer's group
+  // Campaigns this customer actually received (campaign offers are only for them)
+  const { data: received } = await supabaseAdmin
+    .from("campaign_logs")
+    .select("campaign_id")
+    .eq("customer_id", customer.id)
+    .eq("restaurant_id", restaurant.id)
+    .neq("status", "failed");
+  const receivedCampaigns = new Set((received ?? []).map((r: any) => r.campaign_id));
+
+  // Only send promotions that are live AND meant for this customer
   const now = new Date().toISOString();
-  const activePromos = (promotions ?? []).filter(
-    (p: MenuPromotion) =>
-      (!p.expires_at || p.expires_at > now) &&
-      ((p as any).eligible_segment === "all" || !(p as any).eligible_segment || (p as any).eligible_segment === customerSegment)
-  );
+  const activePromos = (promotions ?? []).filter((p: MenuPromotion) => {
+    if (p.expires_at && p.expires_at <= now) return false;
+    if ((p as any).campaign_id) return receivedCampaigns.has((p as any).campaign_id);
+    const seg = (p as any).eligible_segment;
+    return !seg || seg === "all" || seg === customerSegment;
+  });
 
   return (
     <MenuView

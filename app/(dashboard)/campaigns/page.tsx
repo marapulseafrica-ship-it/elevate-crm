@@ -17,6 +17,19 @@ import { AiTimingCard } from "@/components/campaigns/ai-timing-card";
 export default async function CampaignsPage() {
   const restaurant = (await getCurrentRestaurant())!;
   const currency = currencyFor(restaurant.country);
+  const supabaseMenu = (await import("@/lib/supabase/server")).createClient();
+  const { data: menuRows } = await supabaseMenu
+    .from("menu_items")
+    .select("id, name, price, is_available, menu_categories(name)")
+    .eq("restaurant_id", restaurant.id)
+    .eq("is_available", true)
+    .order("name");
+  const menuItems = (menuRows ?? []).map((m: any) => ({
+    id: m.id,
+    name: m.name,
+    price: Number(m.price),
+    category: m.menu_categories?.name ?? null,
+  }));
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -137,6 +150,8 @@ export default async function CampaignsPage() {
           templates={templates}
           segmentCounts={audienceCounts}
           campaignLimitReached={campaignLimitReached}
+          menuItems={menuItems}
+          currency={currencyFor(restaurant.country)}
         />
 
         {/* Campaign History */}

@@ -292,7 +292,7 @@ function PromoCard({ currency = "ZMW", promo, onToggle, onDelete, onUpdateDiscou
             <p className="font-semibold text-sm text-slate-900">{promo.title}</p>
             {promo.campaign_id && (
               <span className="text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full flex items-center gap-1">
-                <Sparkles className="w-2.5 h-2.5" /> From campaign
+                <Sparkles className="w-2.5 h-2.5" /> Campaign offer · only for customers who received it
               </span>
             )}
           </div>

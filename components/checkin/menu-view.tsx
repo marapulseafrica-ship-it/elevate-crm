@@ -34,20 +34,17 @@ function applyPromo(
   promotions: MenuPromotion[],
   customerSegment: string
 ): { discountedPrice: number; promo: MenuPromotion | null } {
-  const applicablePromo = promotions.find((p) => {
-    if (p.eligible_segment !== "all" && p.eligible_segment !== customerSegment) return false;
-    if (p.applicable_items.length > 0 && !p.applicable_items.includes(itemId)) return false;
-    return true;
-  });
-
-  if (!applicablePromo) return { discountedPrice: price, promo: null };
-
-  const discounted =
-    applicablePromo.discount_type === "percent"
-      ? price * (1 - applicablePromo.discount_value / 100)
-      : Math.max(0, price - applicablePromo.discount_value);
-
-  return { discountedPrice: Math.round(discounted * 100) / 100, promo: applicablePromo };
+  // Server already sent only the promotions this customer may use; pick the best saving for this dish
+  const priceWith = (p: MenuPromotion) =>
+    p.discount_type === "percent" ? price * (1 - p.discount_value / 100) : Math.max(0, price - p.discount_value);
+  let best: MenuPromotion | null = null;
+  for (const p of promotions) {
+    if (p.eligible_segment !== "all" && p.eligible_segment !== customerSegment) continue;
+    if (p.applicable_items.length > 0 && !p.applicable_items.includes(itemId)) continue;
+    if (!best || priceWith(p) < priceWith(best)) best = p;
+  }
+  if (!best) return { discountedPrice: price, promo: null };
+  return { discountedPrice: Math.round(priceWith(best) * 100) / 100, promo: best };
 }
 
 function getUpsells(cart: CartItem[], items: MenuItem[], categories: MenuCategory[]): MenuItem[] {

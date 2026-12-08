@@ -45,31 +45,45 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Campaign is not in a sendable state" }, { status: 409 });
   }
 
-  // Create a menu_promotion immediately (synchronous — no Inngest dependency)
-  const VALID_SEGMENTS = ["all", "new", "returning", "loyal"];
-  const eligibleSegment = VALID_SEGMENTS.includes(campaign.audience_segment)
-    ? campaign.audience_segment
-    : "all";
-
-  const { data: existingPromo } = await supabaseAdmin
-    .from("menu_promotions")
-    .select("id")
-    .eq("campaign_id", campaignId)
-    .maybeSingle();
-
-  if (!existingPromo) {
-    await supabaseAdmin.from("menu_promotions").insert({
-      restaurant_id: campaign.restaurant_id,
+  // Optional menu offer attached in the campaign builder. It goes live now but is only
+  // visible/usable by customers who actually receive this campaign, until it ends.
+  const offer = body?.offer;
+  if (offer) {
+    const type = offer.type === "fixed" ? "fixed" : "percent";
+    const value = Number(offer.value);
+    if (!(value > 0) || (type === "percent" && value > 90)) {
+      return NextResponse.json({ error: "The offer needs a discount above 0 (max 90%)." }, { status: 400 });
+    }
+    let itemIds: string[] = [];
+    if (!offer.wholeMenu) {
+      const wanted = Array.isArray(offer.itemIds) ? offer.itemIds.map(String).slice(0, 500) : [];
+      const { data: owned } = await supabaseAdmin
+        .from("menu_items").select("id").eq("restaurant_id", restaurant.id).in("id", wanted.length ? wanted : ["00000000-0000-0000-0000-000000000000"]);
+      itemIds = (owned ?? []).map((r: any) => r.id);
+      if (itemIds.length === 0) {
+        return NextResponse.json({ error: "Pick at least one dish for the offer, or choose Whole menu." }, { status: 400 });
+      }
+    }
+    const { data: existingPromo } = await supabaseAdmin
+      .from("menu_promotions").select("id").eq("campaign_id", campaignId).maybeSingle();
+    const promo = {
+      restaurant_id: restaurant.id,
       campaign_id: campaignId,
-      title: campaign.name,
-      discount_type: "percent",
-      discount_value: 0,
-      eligible_segment: eligibleSegment,
+      title: String(campaign.name ?? "Campaign offer").slice(0, 120),
+      discount_type: type,
+      discount_value: value,
+      eligible_segment: "all",          // campaign offers are gated by who received the campaign
       expires_at: campaign.ends_at ?? null,
-      applicable_items: [],
-      is_active: false,
+      applicable_items: itemIds,        // empty = whole menu
+      is_active: true,
       extracted_from: String(campaign.message_body ?? "").slice(0, 200),
-    });
+    };
+    const { error: promoErr } = existingPromo
+      ? await supabaseAdmin.from("menu_promotions").update(promo).eq("id", existingPromo.id)
+      : await supabaseAdmin.from("menu_promotions").insert(promo);
+    if (promoErr) {
+      return NextResponse.json({ error: "Could not save the menu offer: " + promoErr.message }, { status: 500 });
+    }
   }
 
   const scheduledAt = campaign.scheduled_at
