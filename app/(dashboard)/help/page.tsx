@@ -38,7 +38,7 @@ const gettingStarted = [
     step: 2,
     title: "Connect your WhatsApp Business number",
     description:
-      "Follow the WhatsApp setup guide in Settings. It walks you step by step through creating your Meta app, getting your credentials, and creating your message template. The checklist shows 4/4 when you're done.",
+      "Follow the WhatsApp setup guide in Settings. It walks you step by step through creating your Meta app, getting your credentials, and creating your message template. The checklist shows 5/5 when you're done.",
     href: "/settings#whatsapp-guide",
     cta: "Open setup guide",
   },
@@ -81,6 +81,7 @@ const featureGuides = [
       "Use the tabs at the top to filter by group, and the search to find a name or phone number.",
       "Add Customer lets you register someone yourself: name, WhatsApp number (a local number is fine), and optionally email, birthday and notes.",
       "Tick 'Visiting today' to record their first visit, and only tick 'agreed to receive WhatsApp offers' if the customer said yes.",
+      "A green 'WhatsApp ✓' means the customer confirmed on WhatsApp; only opted-in customers receive campaigns.",
       "Click any customer to see their details and visit history. Your plan sets how many customers you can have.",
     ],
   },
@@ -161,12 +162,12 @@ const faqs = [
   {
     question: "What is the QR check-in and how does it work?",
     answer:
-      "It's a simple web page unique to your restaurant. When a customer scans the QR code they enter their name and phone number, Elevate registers them (or records a new visit if they're returning), and then shows them your digital menu. A customer can check in once every 2 hours. Turn on Location Lock in Settings to accept check-ins only at the restaurant.",
+      "It's a simple web page unique to your restaurant. When a customer scans the QR code they enter their name and phone number, Elevate registers them (or records a new visit if they're returning), and then shows them your digital menu. Each customer's visit counts once per day; scanning again the same day just reopens the menu. Turn on Location Lock in Settings to accept check-ins only at the restaurant.",
   },
   {
     question: "Why are fewer customers in my campaign audience than in my customer list?",
     answer:
-      "Campaigns only go to customers who agreed to receive WhatsApp messages. Everyone who checks in by QR agrees; customers you add yourself are included only if you ticked the consent box.",
+      "Campaigns only go to customers who agreed to receive WhatsApp messages. After checking in by QR, customers confirm by tapping 'Get offers on WhatsApp' and pressing Send (this proves the number is theirs). Customers you add yourself are included only if you ticked the consent box. Anyone who replies STOP is removed.",
   },
   {
     question: "What WhatsApp credentials do I need and where do I find them?",
@@ -176,12 +177,17 @@ const faqs = [
   {
     question: "Why is my campaign not sending?",
     answer:
-      "Check: (1) the WhatsApp checklist in Settings shows 4/4. (2) Your template is Approved in WhatsApp Manager and its language is plain 'English'. (3) A payment card is added in WhatsApp Manager. (4) You haven't reached your plan's campaign limit for the month. The campaign list shows how many messages failed.",
+      "Check: (1) the WhatsApp checklist in Settings shows 5/5. (2) Your template is Approved in WhatsApp Manager and its language is plain 'English'. (3) A payment card is added in WhatsApp Manager. (4) You haven't reached your plan's campaign limit for the month. The campaign list shows how many messages failed.",
   },
   {
     question: "Do I write the customer's name in my campaign message?",
     answer:
       "No need. Your approved template already greets each customer by name and includes your restaurant name. Just write the offer, e.g. 'Enjoy 20% off any main meal this weekend!'. If you do type {{customer_name}} or {{restaurant_name}}, they're filled in automatically.",
+  },
+  {
+    question: "Why do customers need to confirm on WhatsApp?",
+    answer:
+      "So nobody can sign up someone else's number. Messaging people who never agreed gets businesses reported, and Meta can then limit or ban your WhatsApp number. After checking in, customers tap 'Get offers on WhatsApp' and press Send, and Elevate replies to confirm. They can reply STOP at any time (and START to rejoin). This needs the App Secret added in Settings.",
   },
   {
     question: "What does 'Returned' mean on a campaign?",
@@ -222,6 +228,10 @@ const troubleshooting = [
   {
     problem: "\"Already a customer\" when adding someone",
     fix: "That WhatsApp number is already registered at your restaurant. Search for it on the Customers page instead of adding it again.",
+  },
+  {
+    problem: "Customers don't see the 'Get offers on WhatsApp' button",
+    fix: "Complete the WhatsApp setup in Settings, including the App Secret (guide step 9) and the webhook subscribed to 'messages'. The button only appears when all of these are saved.",
   },
   {
     problem: "Profile picture not uploading",

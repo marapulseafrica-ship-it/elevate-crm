@@ -1,5 +1,6 @@
 import { currencyFor } from "@/lib/countries";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { verifyCheckinPass } from "@/lib/checkin-pass";
 import { createClient } from "@supabase/supabase-js";
 import { MenuView } from "@/components/checkin/menu-view";
 import type { MenuCategory, MenuItem, MenuPromotion } from "@/types/database";
@@ -11,7 +12,7 @@ const supabaseAdmin = createClient(
 
 interface Props {
   params: { slug: string };
-  searchParams: { name?: string; phone?: string; segment?: string };
+  searchParams: { t?: string };
 }
 
 export default async function MenuPage({ params, searchParams }: Props) {
@@ -22,6 +23,18 @@ export default async function MenuPage({ params, searchParams }: Props) {
     .single();
 
   if (!restaurant || !restaurant.is_active) notFound();
+
+  // The menu is only for customers who checked in: the signed pass says who they are.
+  const pass = verifyCheckinPass(searchParams.t, restaurant.id);
+  if (!pass) redirect(`/c/${params.slug}`);
+
+  const { data: customer } = await supabaseAdmin
+    .from("customers_with_segment")
+    .select("id, name, phone, segment")
+    .eq("id", pass.c)
+    .eq("restaurant_id", restaurant.id)
+    .maybeSingle();
+  if (!customer) redirect(`/c/${params.slug}`);
 
   const [{ data: categories }, { data: items }, { data: promotions }] = await Promise.all([
     supabaseAdmin
@@ -42,14 +55,16 @@ export default async function MenuPage({ params, searchParams }: Props) {
       .eq("is_active", true),
   ]);
 
-  const customerName = searchParams.name ?? "Guest";
-  const phone = searchParams.phone ?? "";
-  const customerSegment = searchParams.segment ?? "new";
+  const customerName = customer.name ?? "Guest";
+  const phone = customer.phone ?? "";
+  const customerSegment = customer.segment ?? "new";
 
-  // Filter promotions by expiry
+  // Only send promotions that are live AND meant for this customer's group
   const now = new Date().toISOString();
   const activePromos = (promotions ?? []).filter(
-    (p: MenuPromotion) => !p.expires_at || p.expires_at > now
+    (p: MenuPromotion) =>
+      (!p.expires_at || p.expires_at > now) &&
+      ((p as any).eligible_segment === "all" || !(p as any).eligible_segment || (p as any).eligible_segment === customerSegment)
   );
 
   return (
@@ -66,6 +81,7 @@ export default async function MenuPage({ params, searchParams }: Props) {
       items={(items ?? []) as MenuItem[]}
       promotions={activePromos as MenuPromotion[]}
       customerSegment={customerSegment}
+      pass={searchParams.t!}
     />
   );
 }

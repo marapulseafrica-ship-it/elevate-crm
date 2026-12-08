@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { normalisePhone } from "@/lib/phone";
+import { signCheckinPass, localDate, clientIp } from "@/lib/checkin-pass";
+import { getBusinessNumber, makeOptinCode } from "@/lib/whatsapp";
+
+const NEW_CUSTOMERS_PER_IP_PER_HOUR = 20;
 import { createClient } from "@supabase/supabase-js";
 import { sendEmail } from "@/lib/email";
 import { checkinEmail, customerMilestoneEmail, visitMilestoneEmail } from "@/lib/email-templates";
@@ -40,7 +44,7 @@ export async function POST(req: NextRequest) {
   // Resolve restaurant by api_key
   const { data: restaurant, error: restaurantErr } = await supabaseAdmin
     .from("restaurants")
-    .select("id, name, email, slug, latitude, longitude, checkin_location_enabled, notification_preferences, country")
+    .select("id, name, email, slug, latitude, longitude, checkin_location_enabled, notification_preferences, country, timezone, whatsapp_phone_number_id, whatsapp_access_token, whatsapp_app_secret")
     .eq("api_key", api_key)
     .eq("is_active", true)
     .single();
@@ -75,32 +79,57 @@ export async function POST(req: NextRequest) {
 
   const normalisedPhone = normalisePhone(phone.trim(), restaurant.country);
 
-  // Check 2-hour gap for existing customer
+  const tz = restaurant.timezone || "Africa/Lusaka";
+
   const { data: existingCustomer } = await supabaseAdmin
     .from("customers")
-    .select("id")
+    .select("id, opted_in_whatsapp, total_visits")
     .eq("restaurant_id", restaurant.id)
     .eq("phone", normalisedPhone)
-    .single();
+    .maybeSingle();
 
+  // One visit per customer per day (restaurant's local date). Stops loyalty farming
+  // by repeated check-ins; the customer still gets a menu pass so they can order.
   if (existingCustomer) {
-    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
-    const { data: recentVisit } = await supabaseAdmin
+    const { data: lastVisit } = await supabaseAdmin
       .from("visits")
       .select("visit_date")
       .eq("customer_id", existingCustomer.id)
-      .gte("visit_date", twoHoursAgo)
       .order("visit_date", { ascending: false })
       .limit(1)
-      .single();
+      .maybeSingle();
 
-    if (recentVisit) {
-      const nextCheckinAt = new Date(new Date(recentVisit.visit_date).getTime() + 2 * 60 * 60 * 1000).toISOString();
+    if (lastVisit && localDate(new Date(lastVisit.visit_date), tz) === localDate(new Date(), tz)) {
+      const pass = signCheckinPass(existingCustomer.id, restaurant.id);
+      const optin = existingCustomer.opted_in_whatsapp ? null : await createOptin(restaurant, existingCustomer.id);
+      return NextResponse.json({
+        success: true,
+        already_checked_in: true,
+        message: `You've already checked in today at ${restaurant.name}.`,
+        restaurant_name: restaurant.name,
+        is_new: false,
+        visit_number: existingCustomer.total_visits ?? 1,
+        pass: pass.token,
+        pass_expires_at: pass.expiresAt,
+        optin,
+      });
+    }
+  } else {
+    // Limit how many NEW customers one network can register per hour (stops scripted fake sign-ups)
+    const ip = clientIp(req.headers);
+    const { count: recent } = await supabaseAdmin
+      .from("checkin_rate_log")
+      .select("id", { count: "exact", head: true })
+      .eq("restaurant_id", restaurant.id)
+      .eq("ip", ip)
+      .gte("created_at", new Date(Date.now() - 60 * 60 * 1000).toISOString());
+    if ((recent ?? 0) >= NEW_CUSTOMERS_PER_IP_PER_HOUR) {
       return NextResponse.json(
-        { success: false, error: "too_soon", nextCheckinAt },
+        { success: false, error: "Too many new sign-ups from this network. Please ask a staff member for help." },
         { status: 429 }
       );
     }
+    await supabaseAdmin.from("checkin_rate_log").insert({ restaurant_id: restaurant.id, ip });
   }
 
   const isExisting = !!existingCustomer;
@@ -108,8 +137,10 @@ export async function POST(req: NextRequest) {
     restaurant_id: restaurant.id,
     phone: normalisedPhone,
     name: name.trim(),
-    opted_in_whatsapp: true,
   };
+  // New customers only receive campaigns after confirming on WhatsApp (proves the number is theirs).
+  // Existing customers keep their current choice; someone who replied STOP is never re-subscribed.
+  if (!isExisting) upsertPayload.opted_in_whatsapp = false;
   if (!isExisting && notes?.trim()) upsertPayload.notes = notes.trim();
   if (email?.trim()) upsertPayload.email = email.trim();
 
@@ -299,11 +330,36 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  const pass = signCheckinPass(customerId, restaurant.id);
+  const alreadyOptedIn = isExisting && !!existingCustomer?.opted_in_whatsapp;
+  const optin = alreadyOptedIn ? null : await createOptin(restaurant, customerId);
+
   return NextResponse.json({
     success: true,
     message: `Welcome, ${name.trim()}! Check-in recorded at ${restaurant.name}.`,
     restaurant_name: restaurant.name,
     is_new: isNew,
     visit_number: visitNumber,
+    pass: pass.token,
+    pass_expires_at: pass.expiresAt,
+    optin,
   });
+}
+
+// "Get offers on WhatsApp": a wa.me link to the restaurant's number with a one-time code.
+// When the customer sends it, the WhatsApp webhook confirms the number really is theirs.
+// Only offered when the restaurant's WhatsApp (incl. App Secret for signed webhooks) is set up.
+async function createOptin(restaurant: any, customerId: string): Promise<{ link: string; code: string } | null> {
+  if (!restaurant.whatsapp_phone_number_id || !restaurant.whatsapp_access_token || !restaurant.whatsapp_app_secret) return null;
+  const businessNumber = await getBusinessNumber(restaurant);
+  if (!businessNumber) return null;
+  const code = makeOptinCode();
+  const { error } = await supabaseAdmin.from("whatsapp_optin_codes").insert({
+    code,
+    restaurant_id: restaurant.id,
+    customer_id: customerId,
+  });
+  if (error) return null;
+  const text = `Hi ${restaurant.name}! Please send me your offers on WhatsApp. Code: ${code}`;
+  return { code, link: `https://wa.me/${businessNumber}?text=${encodeURIComponent(text)}` };
 }

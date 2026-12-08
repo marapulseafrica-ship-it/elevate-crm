@@ -18,7 +18,10 @@ interface Props {
 interface CheckinResult {
   is_new: boolean;
   visit_number: number;
-  segment: string;
+  segment?: string;
+  pass: string;
+  already?: boolean;
+  optin?: { link: string; code: string } | null;
 }
 
 const storageKey = (slug: string) => `elevate_checkin_${slug}`;
@@ -86,29 +89,21 @@ export function CheckinForm({ restaurantName, logoUrl, apiKey, slug, locationEna
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        if (data.error === "too_soon" && data.nextCheckinAt) {
-          const time = new Date(data.nextCheckinAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-          setError(`You've already checked in recently. Next check-in available after ${time}.`);
-        } else {
-          setError(data.error ?? "Something went wrong. Please try again.");
-        }
+        setError(data.error ?? "Something went wrong. Please try again.");
       } else {
         // Save form data for next visit
         try {
           localStorage.setItem(storageKey(slug), JSON.stringify({ name, phone, email }));
         } catch {}
-        // Save menu session (2h window — skip form on next scan)
-        const segment = data.segment ?? (data.visit_number === 1 ? "new" : data.visit_number >= 5 ? "loyal" : "returning");
+        // Save the signed menu pass so scanning again skips the form until it expires
         try {
           localStorage.setItem(`elevate_menu_session_${slug}`, JSON.stringify({
-            name,
-            phone,
-            segment,
-            expiresAt: Date.now() + 2 * 60 * 60 * 1000,
+            pass: data.pass,
+            expiresAt: data.pass_expires_at,
           }));
         } catch {}
         setSubmittedName(name);
-        setResult({ is_new: data.is_new, visit_number: data.visit_number, segment });
+        setResult({ is_new: data.is_new, visit_number: data.visit_number, pass: data.pass, already: !!data.already_checked_in, optin: data.optin ?? null });
       }
     } catch {
       setError("Network error. Please try again.");
@@ -118,14 +113,22 @@ export function CheckinForm({ restaurantName, logoUrl, apiKey, slug, locationEna
   };
 
   if (result) {
-    const menuUrl = `/menu/${slug}?name=${encodeURIComponent(submittedName)}&phone=${encodeURIComponent(phone)}&segment=${result.segment}`;
+    const menuUrl = `/menu/${slug}?t=${encodeURIComponent(result.pass)}`;
     return (
       <Card className="w-full max-w-sm shadow-lg border-0">
         <CardContent className="p-8 text-center">
           <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <CheckCircle2 className="w-8 h-8 text-green-600" />
           </div>
-          {result.is_new ? (
+          {result.already ? (
+            <>
+              <h2 className="text-xl font-bold text-slate-800 mb-2">You&apos;re checked in 👍</h2>
+              <p className="text-slate-500 text-sm">
+                You already checked in at <span className="font-semibold text-slate-700">{restaurantName}</span> today,
+                {" "}{submittedName}. You can still view the menu and order.
+              </p>
+            </>
+          ) : result.is_new ? (
             <>
               <h2 className="text-xl font-bold text-slate-800 mb-2">Welcome! 🎉</h2>
               <p className="text-slate-500 text-sm">
@@ -142,6 +145,23 @@ export function CheckinForm({ restaurantName, logoUrl, apiKey, slug, locationEna
                 <span className="font-semibold text-slate-700">{restaurantName}</span>.
               </p>
             </>
+          )}
+          {result.optin && (
+            <div className="mt-5 rounded-xl border border-green-200 bg-green-50 p-4 text-left">
+              <p className="text-sm font-semibold text-green-900">Want offers from {restaurantName}?</p>
+              <p className="text-xs text-green-800 mt-1">
+                Tap below, then press <b>Send</b> in WhatsApp. You can reply STOP at any time.
+              </p>
+              <a
+                href={result.optin.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 w-full flex items-center justify-center gap-2 bg-[#128C7E] hover:bg-[#0e6f64] text-white font-semibold py-3 rounded-xl transition-colors text-sm"
+              >
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4a.5.5 0 0 0 0-.4l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.9 11.9 0 0 0 4.5 4c1.7.7 2.4.8 3.2.7a2.8 2.8 0 0 0 1.8-1.3 2.3 2.3 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3z"/></svg>
+                Get offers on WhatsApp
+              </a>
+            </div>
           )}
           <a
             href={menuUrl}

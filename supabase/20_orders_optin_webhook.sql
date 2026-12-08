@@ -1,0 +1,4 @@
+-- Applied 2026-12-08 via Supabase migrations:
+--   security_orders_feedback_webhook_additive: unique rating per order, restaurants.whatsapp_app_secret,
+--     checkin_rate_log, whatsapp_optin_codes, customers.whatsapp_verified_at
+--   security_orders_feedback_server_only: removed public insert policies on orders, order_items, order_feedback

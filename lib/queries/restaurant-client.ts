@@ -7,6 +7,7 @@ export interface WhatsAppCredentials {
   whatsapp_app_id: string;
   whatsapp_template_name: string;
   whatsapp_number: string;
+  whatsapp_app_secret: string;
 }
 
 export async function updateWhatsAppCredentials(

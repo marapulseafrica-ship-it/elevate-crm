@@ -21,10 +21,11 @@ export function CheckinGate(props: Props) {
     try {
       const raw = localStorage.getItem(sessionKey(props.slug));
       if (!raw) return;
-      const session = JSON.parse(raw) as { name: string; phone: string; segment: string; expiresAt: number };
-      if (session.expiresAt > Date.now()) {
-        const menuUrl = `/menu/${props.slug}?name=${encodeURIComponent(session.name)}&phone=${encodeURIComponent(session.phone)}&segment=${session.segment}`;
-        router.replace(menuUrl);
+      const session = JSON.parse(raw) as { pass?: string; expiresAt: number };
+      if (session.pass && session.expiresAt > Date.now()) {
+        router.replace(`/menu/${props.slug}?t=${encodeURIComponent(session.pass)}`);
+      } else {
+        localStorage.removeItem(sessionKey(props.slug));
       }
     } catch {}
   }, [props.slug, router]);

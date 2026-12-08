@@ -15,6 +15,7 @@ interface WhatsAppCredentialsFormProps {
 
 export function WhatsAppCredentialsForm({ restaurant }: WhatsAppCredentialsFormProps) {
   const [showToken, setShowToken] = useState(false);
+  const [showSecret, setShowSecret] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -24,6 +25,7 @@ export function WhatsAppCredentialsForm({ restaurant }: WhatsAppCredentialsFormP
     whatsapp_business_account_id: restaurant.whatsapp_business_account_id ?? "",
     whatsapp_access_token: restaurant.whatsapp_access_token ?? "",
     whatsapp_app_id: restaurant.whatsapp_app_id ?? "",
+    whatsapp_app_secret: (restaurant as any).whatsapp_app_secret ?? "",
     whatsapp_template_name: restaurant.whatsapp_template_name ?? "",
     whatsapp_number: restaurant.whatsapp_number ?? "",
   });
@@ -138,6 +140,31 @@ export function WhatsAppCredentialsForm({ restaurant }: WhatsAppCredentialsFormP
           </div>
           <p className="text-xs text-slate-400">
             Use a <strong>permanent</strong> System User token from Meta Business Manager, not the temporary 24h token.
+          </p>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="app_secret">App Secret</Label>
+          <div className="relative">
+            <Input
+              id="app_secret"
+              type={showSecret ? "text" : "password"}
+              placeholder="From App settings → Basic → App secret"
+              value={form.whatsapp_app_secret}
+              onChange={handleChange("whatsapp_app_secret")}
+              className="pr-10 font-mono text-xs"
+            />
+            <button
+              type="button"
+              onClick={() => setShowSecret(!showSecret)}
+              aria-label={showSecret ? "Hide App Secret" : "Show App Secret"}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+            >
+              {showSecret ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
+          <p className="text-xs text-slate-400">
+            Guide step 9. Lets Elevate confirm WhatsApp updates really come from Meta, and turns on the &quot;Get offers on WhatsApp&quot; button for customers.
           </p>
         </div>
 

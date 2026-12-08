@@ -77,6 +77,7 @@ export default async function SettingsPage() {
               businessAccountId: !!restaurant.whatsapp_business_account_id,
               accessToken: !!restaurant.whatsapp_access_token,
               templateName: !!restaurant.whatsapp_template_name,
+              appSecret: !!(restaurant as any).whatsapp_app_secret,
             }}
           />
         </div>

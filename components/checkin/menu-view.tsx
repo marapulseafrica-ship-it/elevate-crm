@@ -24,6 +24,7 @@ interface Props {
   items: MenuItem[];
   promotions: MenuPromotion[];
   customerSegment: string;
+  pass: string;
 }
 
 function applyPromo(
@@ -93,7 +94,7 @@ function getUpsells(cart: CartItem[], items: MenuItem[], categories: MenuCategor
   return suggestions.slice(0, 2);
 }
 
-export function MenuView({ currency = "ZMW", restaurantName, logoUrl, slug, restaurantId, googleReviewUrl, customerName, phone, categories, items, promotions, customerSegment }: Props) {
+export function MenuView({ currency = "ZMW", restaurantName, logoUrl, slug, restaurantId, googleReviewUrl, customerName, phone, categories, items, promotions, customerSegment, pass }: Props) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [activeCategory, setActiveCategory] = useState<string>(categories[0]?.id ?? "all");
   const [step, setStep] = useState<"browse" | "cart" | "confirm" | "done">("browse");
@@ -160,6 +161,7 @@ export function MenuView({ currency = "ZMW", restaurantName, logoUrl, slug, rest
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          pass,
           slug,
           customer_name: customerName,
           phone,
@@ -187,6 +189,7 @@ export function MenuView({ currency = "ZMW", restaurantName, logoUrl, slug, rest
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        pass,
         order_id: orderId,
         restaurant_id: restaurantId,
         rating: r,
@@ -202,6 +205,7 @@ export function MenuView({ currency = "ZMW", restaurantName, logoUrl, slug, rest
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        pass,
         order_id: orderId,
         restaurant_id: restaurantId,
         rating,

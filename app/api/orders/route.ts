@@ -2,6 +2,9 @@ import { currencyFor } from "@/lib/countries";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { sendEmail } from "@/lib/email";
+import { verifyCheckinPass } from "@/lib/checkin-pass";
+
+const MAX_ORDERS_PER_HOUR = 6;
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -23,11 +26,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: "Invalid JSON" }, { status: 400 });
   }
 
-  const { slug, customer_name, phone, table_number, items, notes, promotion_id } = body ?? {};
+  const { pass: passToken, slug, table_number, items, notes } = body ?? {};
+  let promotion_id: string | null = body?.promotion_id ?? null;
 
-  if (!slug || !customer_name?.trim() || !phone?.trim() || !table_number?.trim() || !Array.isArray(items) || items.length === 0) {
+  if (!slug || !table_number?.trim() || !Array.isArray(items) || items.length === 0) {
     return NextResponse.json(
-      { success: false, error: "slug, customer_name, phone, table_number, and items are required" },
+      { success: false, error: "Table number and at least one item are required" },
       { status: 400 }
     );
   }
@@ -45,13 +49,45 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: "Restaurant not found" }, { status: 404 });
   }
 
-  // Resolve customer (optional — guest orders are allowed)
+  // Only customers who checked in (signed pass) can order; name and phone come from our records
+  const pass = verifyCheckinPass(passToken, restaurant.id);
+  if (!pass) {
+    return NextResponse.json({ success: false, error: "Please check in again to place an order." }, { status: 401 });
+  }
   const { data: customer } = await supabaseAdmin
-    .from("customers")
-    .select("id")
+    .from("customers_with_segment")
+    .select("id, name, phone, segment")
+    .eq("id", pass.c)
     .eq("restaurant_id", restaurant.id)
-    .eq("phone", phone.trim())
-    .single();
+    .maybeSingle();
+  if (!customer) {
+    return NextResponse.json({ success: false, error: "Please check in again to place an order." }, { status: 401 });
+  }
+  const customer_name: string = customer.name ?? "Guest";
+  const phone: string = customer.phone ?? "";
+
+  // Stop prank/spam ordering
+  const { count: recentOrders } = await supabaseAdmin
+    .from("orders")
+    .select("id", { count: "exact", head: true })
+    .eq("customer_id", customer.id)
+    .gte("created_at", new Date(Date.now() - 60 * 60 * 1000).toISOString());
+  if ((recentOrders ?? 0) >= MAX_ORDERS_PER_HOUR) {
+    return NextResponse.json({ success: false, error: "You've placed several orders already. Please ask a staff member for help." }, { status: 429 });
+  }
+
+  // A promotion only counts if it's this restaurant's, live, and meant for this customer's group
+  if (promotion_id) {
+    const { data: promo } = await supabaseAdmin
+      .from("menu_promotions")
+      .select("id, is_active, expires_at, eligible_segment")
+      .eq("id", promotion_id)
+      .eq("restaurant_id", restaurant.id)
+      .maybeSingle();
+    const live = promo?.is_active && (!promo.expires_at || new Date(promo.expires_at) > new Date());
+    const eligible = promo && (!promo.eligible_segment || promo.eligible_segment === "all" || promo.eligible_segment === customer.segment);
+    if (!live || !eligible) promotion_id = null;
+  }
 
   // Find the most recent active campaign this customer was attributed to (within last 24 h).
   // This links the order to the campaign that drove the visit.

@@ -38,6 +38,7 @@ export interface Restaurant {
   whatsapp_business_account_id: string | null;
   whatsapp_access_token: string | null;
   whatsapp_app_id: string | null;
+  whatsapp_app_secret?: string | null;
   whatsapp_template_name: string | null;
   notification_preferences: Record<string, boolean> | null;
   latitude: number | null;

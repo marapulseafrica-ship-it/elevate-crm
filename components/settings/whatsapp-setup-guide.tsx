@@ -17,6 +17,7 @@ interface Props {
     businessAccountId: boolean;
     accessToken: boolean;
     templateName: boolean;
+    appSecret: boolean;
   };
 }
 
@@ -137,7 +138,9 @@ export function WhatsAppSetupGuide({ webhookUrl, verifyToken, status }: Props) {
     { label: "Business Account ID", done: status.businessAccountId },
     { label: "Permanent access token", done: status.accessToken },
     { label: "Approved template name", done: status.templateName },
+    { label: "App Secret (delivery tracking & opt-ins)", done: status.appSecret },
   ];
+  const total = checklist.length;
   const doneCount = checklist.filter((c) => c.done).length;
 
   return (
@@ -158,10 +161,10 @@ export function WhatsAppSetupGuide({ webhookUrl, verifyToken, status }: Props) {
       <div className="rounded-xl border bg-slate-50 p-4 mb-5">
         <div className="flex items-center justify-between mb-2">
           <span className="text-sm font-semibold text-slate-700">Your setup progress</span>
-          <span className={`text-xs font-bold ${doneCount === 4 ? "text-green-600" : "text-slate-500"}`}>{doneCount}/4 done</span>
+          <span className={`text-xs font-bold ${doneCount === total ? "text-green-600" : "text-slate-500"}`}>{doneCount}/{total} done</span>
         </div>
         <div className="h-2 rounded-full bg-slate-200 overflow-hidden mb-3">
-          <div className="h-full bg-green-500 transition-all" style={{ width: `${(doneCount / 4) * 100}%` }} />
+          <div className="h-full bg-green-500 transition-all" style={{ width: `${(doneCount / total) * 100}%` }} />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
           {checklist.map((c) => (
@@ -171,7 +174,7 @@ export function WhatsAppSetupGuide({ webhookUrl, verifyToken, status }: Props) {
             </div>
           ))}
         </div>
-        {doneCount === 4 && (
+        {doneCount === total && (
           <p className="text-xs text-green-700 mt-3 font-medium">✓ You&apos;re connected. Head to Campaigns to send your first message.</p>
         )}
       </div>
@@ -191,7 +194,7 @@ export function WhatsAppSetupGuide({ webhookUrl, verifyToken, status }: Props) {
             <div className="p-4 sm:p-5 bg-white">
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 text-center">
                 {[
-                  { icon: QrCode, t: "Customer scans your QR", d: "Name + number saved" },
+                  { icon: QrCode, t: "Customer scans your QR", d: "Then confirms on WhatsApp" },
                   { icon: Users, t: "Elevate groups them", d: "New, loyal, inactive…" },
                   { icon: Megaphone, t: "You create a campaign", d: "Pick audience + message" },
                   { icon: Send, t: "Sent via WhatsApp", d: "From YOUR business number" },
@@ -307,20 +310,24 @@ export function WhatsAppSetupGuide({ webhookUrl, verifyToken, status }: Props) {
         </Section>
 
         {/* ─── Part 4: delivery tracking ─── */}
-        <Section id="p4" open={open === "p4"} onToggle={toggle} badge="PART 4" title="Turn on delivery tracking" subtitle="So you can see delivered ✓✓ and read ✓✓ in reports">
+        <Section id="p4" open={open === "p4"} onToggle={toggle} badge="PART 4" title="Turn on delivery tracking & opt-ins" subtitle="Webhook + App Secret">
           <Step n={9} icon={Webhook} title="Connect the webhook">
             In your developer app, go to:
             <Path items={["WhatsApp", "Configuration", "Webhook", "Edit"]} />
             <CopyField label="Callback URL" value={webhookUrl} />
             <CopyField label="Verify token" value={verifyToken} />
             <p className="mt-2">Click <b>Verify and save</b>. Then, under <b>Webhook fields</b>, click <b>Subscribe</b> next to <b>messages</b>.</p>
+            <p className="mt-3">Finally, copy your <b>App Secret</b> into the form below:</p>
+            <Path items={["App settings", "Basic", "App secret", "Show"]} />
+            <Tip>The App Secret lets Elevate check that delivery updates really come from Meta, and turns on the <b>&quot;Get offers on WhatsApp&quot;</b> button customers see after checking in.</Tip>
           </Step>
         </Section>
 
         {/* ─── Part 5: campaigns ─── */}
         <Section id="p5" open={open === "p5"} onToggle={toggle} badge="PART 5" title="Send your first campaign" subtitle="Takes under a minute once you're set up">
           <Step n={10} icon={QrCode} title="Collect customers with your QR code">
-            Print the <b>Check-in QR code</b> (further up on this page) and put it on tables and at the till. Every scan saves the customer and counts as their permission to receive your messages.
+            Print the <b>Check-in QR code</b> (further up on this page) and put it on tables and at the till. After checking in, customers tap <b>&quot;Get offers on WhatsApp&quot;</b> and press Send. That confirms the number is theirs and that they want your offers. Only confirmed customers receive campaigns, and anyone can reply <b>STOP</b> to unsubscribe.
+            <Tip>Encourage it at the table: &quot;Tap the green button after you check in to get our weekly specials.&quot;</Tip>
           </Step>
           <Step n={11} icon={Megaphone} title="Build the campaign">
             Go to <Link href="/campaigns?new=true" className="text-blue-600 font-medium hover:underline">Campaigns → New campaign</Link> and fill in the 5 steps:

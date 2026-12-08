@@ -125,7 +125,14 @@ export default async function CustomersPage({ searchParams }: PageProps) {
                         <Link href={href} className="block hover:text-primary transition-colors">{c.name}</Link>
                       </td>
                       <td className="px-6 py-4 text-sm text-slate-600">
-                        <Link href={href} className={cell}>{c.phone}</Link>
+                        <Link href={href} className={cell}>
+                          {c.phone}
+                          {(c as any).opted_in_whatsapp ? (
+                            <span className="ml-2 inline-flex items-center rounded-full bg-green-50 px-1.5 py-0.5 text-[10px] font-semibold text-green-700" title="Confirmed on WhatsApp; receives campaigns">WhatsApp ✓</span>
+                          ) : (
+                            <span className="ml-2 inline-flex items-center rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600" title="Hasn't opted in; won't receive campaigns">No offers</span>
+                          )}
+                        </Link>
                       </td>
                       <td className="px-6 py-4 text-sm text-slate-600">
                         <Link href={href} className={cell}>{formatRelativeTime(c.last_visit_date)}</Link>
