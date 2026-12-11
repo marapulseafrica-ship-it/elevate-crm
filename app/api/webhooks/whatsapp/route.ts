@@ -56,12 +56,12 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
       }
 
-      for (const status of value?.statuses ?? []) {
-        await handleStatus(restaurant.id, status);
-      }
-
-      // Customer messages (opt-in confirmations, STOP) are only trusted when signed by Meta
+      // Only updates signed by Meta are trusted (delivery stats, opt-ins, STOP).
+      // Without an App Secret saved, nothing here can be verified, so it is ignored.
       if (verified) {
+        for (const status of value?.statuses ?? []) {
+          await handleStatus(restaurant.id, status);
+        }
         for (const message of value?.messages ?? []) {
           await handleIncoming(restaurant, message);
         }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { QRCodeCanvas } from "qrcode.react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,10 @@ interface Props {
 
 export function CheckinQrCard({ slug, restaurantName }: Props) {
   const canvasRef = useRef<HTMLDivElement>(null);
-  const url = `${window.location.origin}/c/${slug}`;
+  // window only exists in the browser — reading it during the server render crashed Settings
+  const [origin, setOrigin] = useState(process.env.NEXT_PUBLIC_APP_URL ?? "https://elevate-crm-gamma.vercel.app");
+  useEffect(() => setOrigin(window.location.origin), []);
+  const url = `${origin}/c/${slug}`;
 
   const handleDownload = () => {
     const canvas = canvasRef.current?.querySelector("canvas");

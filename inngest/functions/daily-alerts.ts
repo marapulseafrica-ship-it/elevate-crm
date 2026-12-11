@@ -44,11 +44,13 @@ export const dailyAlerts = inngest.createFunction(
           const inactiveCount: number = inactiveData ?? 0;
 
           // Count birthdays today (match MM-DD portion)
-          const { count: birthdayCount } = await supabaseAdmin
+          // birthday is a date column, so LIKE can't be used — match month-day here
+          const { data: bdays } = await supabaseAdmin
             .from("customers")
-            .select("*", { count: "exact", head: true })
+            .select("birthday")
             .eq("restaurant_id", restaurant.id)
-            .like("birthday", `%-${todayMMDD}`);
+            .not("birthday", "is", null);
+          const birthdayCount = (bdays ?? []).filter((c: any) => String(c.birthday).slice(5, 10) === todayMMDD).length;
 
           // Count new customers this week
           const { count: newThisWeek } = await supabaseAdmin

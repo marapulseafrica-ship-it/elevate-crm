@@ -6,8 +6,9 @@ import { weeklyReport } from "@/inngest/functions/weekly-report";
 import { extractPromo } from "@/inngest/functions/extract-promo";
 import { biweeklySummary } from "@/inngest/functions/biweekly-summary";
 import { expireSubscriptions } from "@/inngest/functions/expire-subscriptions";
+import { whatsappHealth } from "@/inngest/functions/whatsapp-health";
 
 export const { GET, POST, PUT } = serve({
   client: inngest,
-  functions: [sendCampaign, dailyAlerts, weeklyReport, extractPromo, biweeklySummary, expireSubscriptions],
+  functions: [sendCampaign, dailyAlerts, weeklyReport, extractPromo, biweeklySummary, expireSubscriptions, whatsappHealth],
 });

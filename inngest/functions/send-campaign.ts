@@ -45,6 +45,8 @@ async function sendEmailCampaignBatch(
 ): Promise<{ sent: number; failed: number }> {
   const now = new Date().toISOString();
   const rows: any[] = [];
+  const done = await alreadyLogged(campaignId, "email", customers.map((c) => c.id));
+  customers = customers.filter((c) => !done.has(c.id));
   for (let i = 0; i < customers.length; i += 100) {
     const chunk = customers.slice(i, i + 100);
     const emails = chunk.map((c) => {
@@ -76,9 +78,21 @@ async function sendEmailCampaignBatch(
       error_message: ids[j] ? null : error,
       sent_at: now,
     }));
+    // Log each chunk straight away so a retry never re-sends it
+    await supabaseAdmin.from("campaign_logs").insert(rows.slice(-chunk.length));
   }
-  await supabaseAdmin.from("campaign_logs").insert(rows);
   return { sent: rows.filter((r) => r.status === "sent").length, failed: rows.filter((r) => r.status === "failed").length };
+}
+
+
+// Customers this campaign already has a log for on this channel. If Inngest retries a step
+// after a crash, these are skipped so nobody gets the same message twice.
+async function alreadyLogged(campaignId: string, channel: "whatsapp" | "email", ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  let q = supabaseAdmin.from("campaign_logs").select("customer_id").eq("campaign_id", campaignId).in("customer_id", ids);
+  q = channel === "email" ? q.eq("channel", "email") : q.or("channel.is.null,channel.eq.whatsapp");
+  const { data } = await q;
+  return new Set((data ?? []).map((r: any) => r.customer_id));
 }
 
 async function sendWhatsAppMessage(
@@ -134,9 +148,14 @@ async function sendBatch(
   campaignId: string
 ): Promise<{ sent: number; failed: number }> {
   const now = new Date().toISOString();
+  const done = await alreadyLogged(campaignId, "whatsapp", customers.map((c) => c.id));
+  const todo = customers.filter((c) => !done.has(c.id));
+  const results: any[] = [];
 
-  const results = await Promise.all(
-    customers.map(async (customer) => {
+  // 20 at a time keeps well inside Meta's per-second limit
+  for (let i = 0; i < todo.length; i += 20) {
+  const part = await Promise.all(
+    todo.slice(i, i + 20).map(async (customer) => {
       const renderedBody = campaign.message_body
         .replace(/\{\{customer_name\}\}/g, customer.name)
         .replace(/\{\{restaurant_name\}\}/g, restaurant.name);
@@ -167,9 +186,10 @@ async function sendBatch(
       };
     })
   );
-
-  // Bulk insert all logs for this batch in one query
-  await supabaseAdmin.from("campaign_logs").insert(results);
+  // Logged right after each group is sent, so a retry skips them
+  await supabaseAdmin.from("campaign_logs").insert(part);
+  results.push(...part);
+  }
 
   return {
     sent: results.filter((r) => r.status === "sent").length,
@@ -288,10 +308,15 @@ export const sendCampaign = inngest.createFunction(
 
     // 5. Mark campaign completed
     await step.run("complete-campaign", async () => {
+      // Count from the logs so retried steps are never double-counted or missed
+      const [{ count: sentN }, { count: failedN }] = await Promise.all([
+        supabaseAdmin.from("campaign_logs").select("id", { count: "exact", head: true }).eq("campaign_id", campaignId).neq("status", "failed"),
+        supabaseAdmin.from("campaign_logs").select("id", { count: "exact", head: true }).eq("campaign_id", campaignId).eq("status", "failed"),
+      ]);
       await supabaseAdmin.from("campaigns").update({
         status: "completed",
-        sent_count: totalSent,
-        failed_count: totalFailed,
+        sent_count: sentN ?? totalSent,
+        failed_count: failedN ?? totalFailed,
         completed_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       }).eq("id", campaignId);

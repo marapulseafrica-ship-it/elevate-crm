@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: "Invalid JSON" }, { status: 400 });
   }
 
-  const { api_key, name, phone, email, notes, lat, lng } = body ?? {};
+  const { api_key, name, phone, email, notes, lat, lng, birthday } = body ?? {};
 
   if (!api_key || !name?.trim() || !phone?.trim()) {
     return NextResponse.json(
@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
 
   const { data: existingCustomer } = await supabaseAdmin
     .from("customers")
-    .select("id, opted_in_whatsapp, total_visits")
+    .select("id, opted_in_whatsapp, total_visits, birthday")
     .eq("restaurant_id", restaurant.id)
     .eq("phone", normalisedPhone)
     .maybeSingle();
@@ -159,6 +159,15 @@ export async function POST(req: NextRequest) {
   if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
     upsertPayload.email = cleanEmail;
     upsertPayload.opted_in_email = true;
+  }
+
+  // Optional birthday (day + month only, "MM-DD"). Stored with year 2000 (a leap year, so 29 Feb works).
+  // Only filled in if we don't already have one, so a typo can't overwrite a real date.
+  const bd = typeof birthday === "string" ? birthday.match(/^(\d{2})-(\d{2})$/) : null;
+  if (bd && !(existingCustomer as any)?.birthday) {
+    const mm = Number(bd[1]), dd = Number(bd[2]);
+    const valid = mm >= 1 && mm <= 12 && dd >= 1 && dd <= new Date(Date.UTC(2000, mm, 0)).getUTCDate();
+    if (valid) upsertPayload.birthday = `2000-${bd[1]}-${bd[2]}`;
   }
 
   const { data: customers, error: upsertErr } = await supabaseAdmin

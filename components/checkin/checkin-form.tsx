@@ -30,6 +30,8 @@ export function CheckinForm({ restaurantName, logoUrl, apiKey, slug, locationEna
   const [name, setName]   = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [bMonth, setBMonth] = useState("");
+  const [bDay, setBDay]     = useState("");
   const [loading, setLoading]   = useState(false);
   const [error, setError]       = useState("");
   const [result, setResult]     = useState<CheckinResult | null>(null);
@@ -83,6 +85,7 @@ export function CheckinForm({ restaurantName, logoUrl, apiKey, slug, locationEna
           name,
           phone,
           email: email || undefined,
+          birthday: bMonth && bDay ? `${bMonth}-${bDay}` : undefined,
           lat: coords?.lat,
           lng: coords?.lng,
         }),
@@ -236,6 +239,26 @@ export function CheckinForm({ restaurantName, logoUrl, apiKey, slug, locationEna
             {email.trim() && (
               <p className="text-[11px] text-slate-500">You&apos;ll get offers by email. Unsubscribe anytime with one tap.</p>
             )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>
+              Birthday <span className="text-slate-400 font-normal">(optional — for a birthday treat)</span>
+            </Label>
+            <div className="flex gap-2">
+              <select aria-label="Birthday day" value={bDay} onChange={(e) => setBDay(e.target.value)}
+                className="h-10 w-24 rounded-md border border-input bg-background px-2 text-sm">
+                <option value="">Day</option>
+                {Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, "0")).map((d) => <option key={d} value={d}>{Number(d)}</option>)}
+              </select>
+              <select aria-label="Birthday month" value={bMonth} onChange={(e) => setBMonth(e.target.value)}
+                className="h-10 flex-1 rounded-md border border-input bg-background px-2 text-sm">
+                <option value="">Month</option>
+                {["January","February","March","April","May","June","July","August","September","October","November","December"].map((m, i) => (
+                  <option key={m} value={String(i + 1).padStart(2, "0")}>{m}</option>
+                ))}
+              </select>
+            </div>
           </div>
 
           {error && (
