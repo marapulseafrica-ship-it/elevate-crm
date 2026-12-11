@@ -21,9 +21,13 @@ export function GoogleReviewForm({ restaurantId, initialUrl }: Props) {
   async function save() {
     setSaving(true);
     setStatus("idle");
+    // Accept links pasted without https://
+    let clean = url.trim();
+    if (clean && !/^https?:\/\//i.test(clean)) clean = `https://${clean}`;
+    if (clean) setUrl(clean);
     const { error } = await supabase
       .from("restaurants")
-      .update({ google_review_url: url.trim() || null })
+      .update({ google_review_url: clean || null })
       .eq("id", restaurantId);
     setSaving(false);
     setStatus(error ? "error" : "saved");
@@ -52,6 +56,19 @@ export function GoogleReviewForm({ restaurantId, initialUrl }: Props) {
           {saving ? "Saving…" : "Save"}
         </Button>
       </div>
+      {url.trim() && (
+        <a href={/^https?:\/\//i.test(url.trim()) ? url.trim() : `https://${url.trim()}`} target="_blank" rel="noopener noreferrer"
+          className="inline-block text-xs text-blue-600 underline mt-2">Test this link →</a>
+      )}
+      <details className="mt-3 text-xs text-slate-500">
+        <summary className="cursor-pointer font-medium text-slate-600">Where do I find my review link?</summary>
+        <ol className="list-decimal ml-4 mt-2 space-y-1">
+          <li>Open Google Maps (or business.google.com) signed in as the restaurant owner.</li>
+          <li>Open your restaurant&apos;s Business Profile and tap <b>Ask for reviews</b> (or <b>Get more reviews</b>).</li>
+          <li>Copy the link (it looks like g.page/r/… ) and paste it here, then Save.</li>
+        </ol>
+        <p className="mt-2">Your restaurant needs a Google Business Profile first. Customers who rate 4–5 stars after ordering will see a button to review you on Google.</p>
+      </details>
       {status === "saved" && (
         <p className="text-sm text-green-600 flex items-center gap-1 mt-2">
           <CheckCircle2 className="w-4 h-4" /> Saved successfully

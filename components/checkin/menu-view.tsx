@@ -288,16 +288,6 @@ export function MenuView({ currency = "ZMW", restaurantName, logoUrl, slug, rest
                   </button>
                 ))}
               </div>
-              {rating > 0 && rating >= 4 && googleReviewUrl && (
-                <a
-                  href={googleReviewUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-1 w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-xl transition-colors text-sm"
-                >
-                  <ExternalLink className="w-4 h-4" /> Leave a Google Review
-                </a>
-              )}
               {rating > 0 && rating <= 3 && (
                 <div className="mt-2 text-left">
                   <textarea
@@ -317,8 +307,23 @@ export function MenuView({ currency = "ZMW", restaurantName, logoUrl, slug, rest
               )}
             </div>
           ) : (
-            <div className="border-t pt-4 mt-2">
+            <div className="border-t pt-4 mt-2 space-y-3">
               <p className="text-sm text-green-600 font-medium">Thanks for your feedback!</p>
+              {rating >= 4 && googleReviewUrl && (
+                <div className="rounded-xl bg-blue-50 border border-blue-100 p-4">
+                  <p className="text-sm text-slate-700 mb-3">
+                    Glad you enjoyed it! Would you share that on Google? It takes 30 seconds and really helps {restaurantName}.
+                  </p>
+                  <a
+                    href={googleReviewUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-xl transition-colors text-sm"
+                  >
+                    <ExternalLink className="w-4 h-4" /> ⭐ Leave a Google review
+                  </a>
+                </div>
+              )}
             </div>
           )}
 
