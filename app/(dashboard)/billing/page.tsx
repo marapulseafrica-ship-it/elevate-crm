@@ -5,7 +5,8 @@ import { getCurrentRestaurant } from "@/lib/queries/restaurant";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createAdmin } from "@supabase/supabase-js";
 import { PlanCard } from "@/components/billing/plan-card";
-import { PLANS, isSuperAdmin, type PlanTier } from "@/lib/plans";
+import { SetupServiceCard } from "@/components/billing/setup-service-card";
+import { PLANS, isSuperAdmin, normaliseTier, setupFeeUsd, type PlanTier } from "@/lib/plans";
 import { CheckCircle2, Clock } from "lucide-react";
 import { format } from "date-fns";
 import type { Payment } from "@/types/database";
@@ -23,7 +24,7 @@ export default async function BillingPage() {
   const { data: { user } } = await supabase.auth.getUser();
 
   const superAdmin = isSuperAdmin(user?.email);
-  const tier = (restaurant.subscription_tier ?? "starter") as PlanTier;
+  const tier = normaliseTier(restaurant.subscription_tier);
   const isExpired = !superAdmin && isSubscriptionExpired(restaurant);
 
   const [{ data: payments }, { data: pendingPayments }] = await Promise.all([
@@ -73,7 +74,7 @@ export default async function BillingPage() {
           <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 text-amber-700 text-sm px-4 py-3 rounded-lg">
             <Clock className="w-4 h-4 flex-shrink-0" />
             <span>
-              Your payment for the <span className="font-semibold capitalize">{pendingPayment.plan}</span> plan is pending approval — submitted {format(new Date(pendingPayment.created_at), "d MMM 'at' HH:mm")}. We'll activate your plan within a few hours.
+              Your payment for {pendingPayment.plan === "setup_fee" ? "WhatsApp & email setup" : <>the <span className="font-semibold capitalize">{pendingPayment.plan}</span> plan</>} is pending approval — submitted {format(new Date(pendingPayment.created_at), "d MMM 'at' HH:mm")}. We'll activate your plan within a few hours.
             </span>
           </div>
         )}
@@ -107,7 +108,7 @@ export default async function BillingPage() {
         {!superAdmin && (
           <div>
             <h3 className="text-base font-semibold mb-4">Available Plans</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {(Object.keys(PLANS) as PlanTier[]).map((planKey) => (
                 <PlanCard
                   key={planKey}
@@ -122,10 +123,24 @@ export default async function BillingPage() {
                 />
               ))}
             </div>
-            <p className="text-xs text-slate-400 mt-4 text-center">
+            <p className="text-xs text-slate-500 mt-4 text-center">
+              Every plan starts with 1 month free. WhatsApp message charges are billed by Meta directly to your own Meta account; email is billed by Resend.
+            </p>
+            <p className="text-xs text-slate-400 mt-1 text-center">
               Payments processed via {country.paymentProvider} ({country.name}) · Prices shown in {country.currency} at today&apos;s rate: 1 USD = {formatMoney(fx.rate, country.currency, { decimals: country.currency === "UGX" ? 0 : 2 })}
             </p>
           </div>
+        )}
+
+        {/* Optional setup service */}
+        {!superAdmin && (
+          <SetupServiceCard
+            feeUsd={setupFeeUsd(country.code)}
+            restaurantId={restaurant.id}
+            countryCode={country.code}
+            usdRate={fx.rate}
+            localLabel={formatMoney(Math.round(setupFeeUsd(country.code) * fx.rate), country.currency, { decimals: 0 })}
+          />
         )}
 
         {/* Payment history */}

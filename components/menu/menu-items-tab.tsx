@@ -157,7 +157,7 @@ export function MenuItemsTab({ currency = "ZMW", restaurantId, initialCategories
       {menuLimit != null && (
         <div className={`rounded-lg px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-2 ${items.length >= menuLimit ? "bg-amber-50 border border-amber-200 text-amber-800" : "bg-slate-50 border text-slate-600"}`}>
           <span>
-            <b>{items.length} of {menuLimit}</b> dishes used on the Starter plan.
+            <b>{items.length} of {menuLimit}</b> dishes used on the Basic plan.
             {items.length >= menuLimit ? " Remove a dish or upgrade to add more." : ""}
           </span>
           <a href="/billing" className="font-semibold text-primary underline">Upgrade for an unlimited menu</a>

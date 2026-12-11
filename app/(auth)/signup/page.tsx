@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { MessageSquare } from "lucide-react";
 import { COUNTRY_LIST, getCountry, type CountryCode } from "@/lib/countries";
+import { PLANS, type PlanTier } from "@/lib/plans";
 
 export default function SignupPage() {
   const [email, setEmail] = useState("");
@@ -18,6 +19,7 @@ export default function SignupPage() {
   const [whatsappNumber, setWhatsappNumber] = useState("");
   const [country, setCountry] = useState<CountryCode | "">("");
   const [referralCode, setReferralCode] = useState("");
+  const [plan, setPlan] = useState<PlanTier>("basic");
   const [codeFromLink, setCodeFromLink] = useState(false);
 
   // Agent sign-up links look like /signup?ref=EA12345
@@ -58,9 +60,6 @@ export default function SignupPage() {
 
     // Create the restaurant for this user
     const slug = restaurantName.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40);
-    const trialExpiry = new Date();
-    trialExpiry.setMonth(trialExpiry.getMonth() + 3);
-
     const { error: restError } = await supabase.from("restaurants").insert({
       owner_user_id: authData.user.id,
       name: restaurantName,
@@ -69,9 +68,7 @@ export default function SignupPage() {
       whatsapp_number: whatsappNumber,
       country,
       timezone: getCountry(country).timezone,
-      subscription_tier: "starter",
-      subscription_status: "trial",
-      subscription_expires_at: trialExpiry.toISOString(),
+      subscription_tier: plan,   // first month free; the database sets the trial dates
     });
 
     if (restError) {
@@ -163,6 +160,24 @@ export default function SignupPage() {
                 minLength={6}
                 required
               />
+            </div>
+            <div className="space-y-2">
+              <Label>Choose your plan <span className="text-emerald-600 font-semibold">— first month free</span></Label>
+              <div className="grid grid-cols-3 gap-2">
+                {(Object.keys(PLANS) as PlanTier[]).map((k) => (
+                  <button key={k} type="button" onClick={() => setPlan(k)}
+                    className={`rounded-lg border-2 p-2.5 text-center transition-all ${plan === k ? "border-primary bg-primary/5" : "border-slate-200 hover:border-slate-300"}`}>
+                    <div className="text-sm font-semibold">{PLANS[k].label}</div>
+                    <div className="text-xs text-slate-500">{PLANS[k].price}/mo</div>
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {plan === "basic" && "1,000 customers · 5 campaigns/month · QR menu up to 40 dishes"}
+                {plan === "pro" && "5,000 customers · 20 campaigns/month · unlimited menu + AI insights & analytics"}
+                {plan === "premium" && "Unlimited customers & campaigns · everything in Pro · priority support"}
+                {" "}· No payment until your free month ends.
+              </p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="ref">Agent code <span className="text-muted-foreground font-normal">(optional)</span></Label>

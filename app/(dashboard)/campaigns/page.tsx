@@ -7,7 +7,7 @@ import { getCurrentRestaurant } from "@/lib/queries/restaurant";
 import { getCampaigns, getMessageTemplates, getCampaignStats, getCampaignAttributionStats } from "@/lib/queries/campaigns";
 import { getSegmentCounts } from "@/lib/queries/customers";
 import { createClient } from "@/lib/supabase/server";
-import { canAccess, isSuperAdmin, getPlanLimits, type PlanTier } from "@/lib/plans";
+import { canAccess, isSuperAdmin, getPlanLimits, type PlanTier, normaliseTier } from "@/lib/plans";
 import { Send, MessageSquare, TrendingUp, Activity } from "lucide-react";
 import { format, isPast, differenceInDays } from "date-fns";
 import { formatNumber } from "@/lib/utils";
@@ -34,7 +34,7 @@ export default async function CampaignsPage() {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  const tier = (restaurant.subscription_tier ?? "starter") as PlanTier;
+  const tier = normaliseTier(restaurant.subscription_tier);
   const superAdmin = isSuperAdmin(user?.email);
   const canAccessAiTiming = superAdmin || canAccess(tier, "ai_timing");
   const planLimits = getPlanLimits(tier);

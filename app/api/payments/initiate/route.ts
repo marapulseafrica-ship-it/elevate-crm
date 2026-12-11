@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { PLANS, getMonthsForPlan, type PlanTier } from "@/lib/plans";
+import { PLANS, getMonthsForPlan, setupFeeUsd, type PlanTier } from "@/lib/plans";
 import { sendEmail } from "@/lib/email";
 import { getCurrentRestaurant } from "@/lib/queries/restaurant";
 import { convertUsd } from "@/lib/fx";
@@ -29,13 +29,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "plan, restaurantId, and customerTxId are required" }, { status: 400 });
   }
 
-  const planConfig = PLANS[plan as PlanTier];
+  const isSetup = plan === "setup_fee";
+  const planConfig = isSetup
+    ? { name: "setup_fee", label: "WhatsApp & email setup", price: `$${setupFeeUsd(owner.country)}` }
+    : PLANS[plan as PlanTier];
   if (!planConfig) {
     return NextResponse.json({ error: "Invalid plan" }, { status: 400 });
   }
 
   const reference = `ELEV-${restaurantId.slice(0, 8).toUpperCase()}`;
-  const priceUsd = parseFloat(planConfig.price.replace("$", ""));
+  // Price always comes from the server (setup fee: $25 Uganda, $50 Zambia)
+  const priceUsd = isSetup ? setupFeeUsd(owner.country) : parseFloat(planConfig.price.replace("$", ""));
   // Get restaurant details (country decides the currency)
   const { data: restaurant } = await supabaseAdmin
     .from("restaurants")
@@ -80,7 +84,7 @@ export async function POST(req: NextRequest) {
         <p style="color:#64748b;font-size:13px;margin-bottom:20px;">Requires your approval</p>
         <table style="width:100%;font-size:14px;border-collapse:collapse;">
           <tr><td style="padding:8px 0;color:#64748b;border-bottom:1px solid #f1f5f9;">Restaurant</td><td style="padding:8px 0;font-weight:600;text-align:right;border-bottom:1px solid #f1f5f9;">${restaurant?.name ?? restaurantId}</td></tr>
-          <tr><td style="padding:8px 0;color:#64748b;border-bottom:1px solid #f1f5f9;">Plan</td><td style="padding:8px 0;font-weight:600;text-align:right;border-bottom:1px solid #f1f5f9;text-transform:capitalize;">${planConfig.label} — ${planConfig.price} ${planConfig.priceNote}</td></tr>
+          <tr><td style="padding:8px 0;color:#64748b;border-bottom:1px solid #f1f5f9;">Plan</td><td style="padding:8px 0;font-weight:600;text-align:right;border-bottom:1px solid #f1f5f9;text-transform:capitalize;">${planConfig.label} — ${planConfig.price} ${(planConfig as any).priceNote ?? "one-time"}</td></tr>
           <tr><td style="padding:8px 0;color:#64748b;border-bottom:1px solid #f1f5f9;">Amount (${fx.currency})</td><td style="padding:8px 0;font-weight:600;text-align:right;border-bottom:1px solid #f1f5f9;">${amountLabel}</td></tr>
           <tr><td style="padding:8px 0;color:#64748b;border-bottom:1px solid #f1f5f9;">Reference</td><td style="padding:8px 0;font-weight:600;text-align:right;border-bottom:1px solid #f1f5f9;font-family:monospace;">${reference}</td></tr>
           <tr><td style="padding:8px 0;color:#64748b;">Customer TX ID</td><td style="padding:8px 0;font-weight:600;text-align:right;font-family:monospace;">${customerTxId}</td></tr>

@@ -2,7 +2,7 @@ import { currencyFor } from "@/lib/countries";
 import { Header } from "@/components/dashboard/header";
 import { getCurrentRestaurant } from "@/lib/queries/restaurant";
 import { createClient } from "@/lib/supabase/server";
-import { canAccess, isSuperAdmin, getPlanLimits, type PlanTier } from "@/lib/plans";
+import { canAccess, isSuperAdmin, getPlanLimits, type PlanTier, normaliseTier } from "@/lib/plans";
 import { LockedFeature } from "@/components/billing/locked-feature";
 import { getMenuCategories, getMenuItems, getMenuPromotions, getOrders } from "@/lib/queries/menu";
 import { MenuPageTabs } from "@/components/menu/menu-page-tabs";
@@ -12,7 +12,7 @@ export default async function MenuPage() {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  const tier = (restaurant.subscription_tier ?? "starter") as PlanTier;
+  const tier = normaliseTier(restaurant.subscription_tier);
   const superAdmin = isSuperAdmin(user?.email);
 
   if (!superAdmin && !canAccess(tier, "menu")) {

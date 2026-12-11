@@ -11,7 +11,7 @@ import { getSegmentCounts } from "@/lib/queries/customers";
 import { getRevenueBySegment, getTodayVisitBreakdown, getVisitSourceTrend, getRevenueSourceBreakdown } from "@/lib/queries/analytics";
 import { TrafficSourceChart } from "@/components/analytics/traffic-source-chart";
 import { createClient } from "@/lib/supabase/server";
-import { canAccess, isSuperAdmin, type PlanTier } from "@/lib/plans";
+import { canAccess, isSuperAdmin, type PlanTier, normaliseTier } from "@/lib/plans";
 import { Send, Activity, TrendingUp, Users } from "lucide-react";
 import { format } from "date-fns";
 import { formatNumber } from "@/lib/utils";
@@ -21,7 +21,7 @@ export default async function AnalyticsPage() {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  const tier = (restaurant.subscription_tier ?? "starter") as PlanTier;
+  const tier = normaliseTier(restaurant.subscription_tier);
   const superAdmin = isSuperAdmin(user?.email);
   const canAccessRevenue = superAdmin || canAccess(tier, "revenue_analytics");
   const canAccessPromoRoi = superAdmin || canAccess(tier, "promo_roi");

@@ -17,7 +17,6 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 const TIER_LABELS: Record<string, string> = {
-  starter: "Starter",
   basic: "Basic",
   pro: "Pro",
   premium: "Premium",

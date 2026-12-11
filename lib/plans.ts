@@ -1,4 +1,4 @@
-export type PlanTier = "starter" | "basic" | "pro" | "premium";
+export type PlanTier = "basic" | "pro" | "premium";
 
 export interface PlanLimits {
   customers: number;       // max customers (Infinity = unlimited)
@@ -16,93 +16,82 @@ export interface PlanConfig extends PlanLimits {
   notIncluded: string[];
 }
 
+export const TRIAL_MONTHS = 1;
+
+// Optional one-time service: ElevateAI connects the restaurant's WhatsApp + Resend for them
+export const SETUP_FEE_USD: Record<string, number> = { UG: 25, ZM: 50 };
+export function setupFeeUsd(country?: string | null) {
+  return SETUP_FEE_USD[(country ?? "ZM").toUpperCase()] ?? 50;
+}
+
 export const PLANS: Record<PlanTier, PlanConfig> = {
-  starter: {
-    name: "starter",
-    label: "Starter",
-    price: "$50",
-    priceNote: "for 3 months",
-    color: "blue",
-    customers: 500,
-    campaigns: 3,
-    menuItems: 25,
+  basic: {
+    name: "basic",
+    label: "Basic",
+    price: "$20",
+    priceNote: "per month",
+    color: "emerald",
+    customers: 1000,
+    campaigns: 5,
+    menuItems: 40,
     features: [
-      "Up to 500 customers",
-      "3 campaigns per month",
+      "1 month free",
+      "Up to 1,000 customers",
+      "5 campaigns per month",
       "QR check-in & WhatsApp opt-in",
-      "QR menu ordering (up to 25 dishes)",
-      "Campaign offers linked to dishes",
+      "QR menu ordering (up to 40 dishes)",
       "WhatsApp & email campaigns",
+      "Campaign offers linked to dishes",
       "Google review prompt after ordering",
-      "Dashboard & customer segments",
-      "Basic notifications",
+      "Dashboard, segments & campaign history",
+      "Notifications & weekly report",
     ],
     notIncluded: [
       "Unlimited menu & menu promotions",
       "Revenue analytics",
       "AI food insights",
-      "AI campaign timing",
+      "Best time to send",
       "Promo ROI",
-      "Bi-weekly summary",
-    ],
-  },
-  basic: {
-    name: "basic",
-    label: "Basic",
-    price: "$70",
-    priceNote: "per month",
-    color: "emerald",
-    customers: 2000,
-    campaigns: 10,
-    menuItems: Infinity,
-    features: [
-      "Up to 2,000 customers",
-      "10 campaigns per month",
-      "Everything in Starter",
-      "Unlimited menu dishes",
-      "Menu promotions for customer groups",
-      "Full analytics",
-      "Campaign history",
-    ],
-    notIncluded: [
-      "Revenue analytics",
-      "AI food insights",
-      "AI campaign timing",
-      "Promo ROI",
-      "Bi-weekly summary",
+      "2-week AI summary",
     ],
   },
   pro: {
     name: "pro",
     label: "Pro",
-    price: "$140",
+    price: "$40",
     priceNote: "per month",
     color: "orange",
-    customers: 10000,
-    campaigns: 50,
+    customers: 5000,
+    campaigns: 20,
     menuItems: Infinity,
     features: [
-      "Up to 10,000 customers",
-      "50 campaigns per month",
+      "1 month free",
+      "Up to 5,000 customers",
+      "20 campaigns per month",
       "Everything in Basic",
-      "Revenue analytics",
+      "Unlimited menu & menu promotions",
+      "Revenue analytics (campaign vs walk-in)",
       "AI food insights (best & unsold dishes)",
       "Best time to send campaigns",
-      "Promo ROI tracking",
-      "Bi-weekly AI summary",
+      "Promo ROI (net of discounts & message costs)",
+      "2-week AI summary with win-back button",
     ],
-    notIncluded: [],
+    notIncluded: [
+      "Unlimited customers & campaigns",
+      "Priority support",
+    ],
   },
   premium: {
     name: "premium",
     label: "Premium",
-    price: "$210",
+    price: "$80",
     priceNote: "per month",
     color: "purple",
     customers: Infinity,
     campaigns: Infinity,
     menuItems: Infinity,
     features: [
+      "1 month free",
       "Unlimited customers",
       "Unlimited campaigns",
       "Everything in Pro",
@@ -112,17 +101,17 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
   },
 };
 
-const PLAN_ORDER: PlanTier[] = ["starter", "basic", "pro", "premium"];
+const PLAN_ORDER: PlanTier[] = ["basic", "pro", "premium"];
 
 const FEATURE_TIER_MAP: Record<string, PlanTier> = {
-  dashboard:        "starter",
-  checkin:          "starter",
-  campaigns:        "starter",
-  notifications:    "starter",
-  customers:        "starter",
-  menu:             "starter",   // Starter gets a limited menu (25 dishes)
-  menu_promotions:  "basic",
+  dashboard:        "basic",
+  checkin:          "basic",
+  campaigns:        "basic",
+  notifications:    "basic",
+  customers:        "basic",
+  menu:             "basic",     // Basic gets a limited menu (40 dishes)
   analytics:        "basic",
+  menu_promotions:  "pro",
   revenue_analytics:"pro",
   ai_insights:      "pro",
   ai_timing:        "pro",
@@ -130,14 +119,20 @@ const FEATURE_TIER_MAP: Record<string, PlanTier> = {
   biweekly_summary: "pro",
 };
 
-export function canAccess(tier: PlanTier, feature: string): boolean {
+// Old "starter" restaurants are treated as Basic
+export function normaliseTier(tier?: string | null): PlanTier {
+  return tier === "pro" || tier === "premium" ? tier : "basic";
+}
+
+export function canAccess(tier: PlanTier | string, feature: string): boolean {
   const required = FEATURE_TIER_MAP[feature];
   if (!required) return true;
-  return PLAN_ORDER.indexOf(tier) >= PLAN_ORDER.indexOf(required);
+  return PLAN_ORDER.indexOf(normaliseTier(tier)) >= PLAN_ORDER.indexOf(required);
 }
 
 export function getPlanLimits(tier: PlanTier): PlanLimits {
-  return { customers: PLANS[tier].customers, campaigns: PLANS[tier].campaigns, menuItems: PLANS[tier].menuItems };
+  const p = PLANS[normaliseTier(tier)];
+  return { customers: p.customers, campaigns: p.campaigns, menuItems: p.menuItems };
 }
 
 export function isSuperAdmin(email: string | null | undefined): boolean {
@@ -145,6 +140,6 @@ export function isSuperAdmin(email: string | null | undefined): boolean {
   return email === process.env.NEXT_PUBLIC_SUPER_ADMIN_EMAIL;
 }
 
-export function getMonthsForPlan(tier: PlanTier): number {
-  return tier === "starter" ? 3 : 1;
+export function getMonthsForPlan(_tier: PlanTier | string): number {
+  return 1;
 }

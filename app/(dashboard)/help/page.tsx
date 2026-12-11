@@ -129,7 +129,7 @@ const featureGuides = [
     color: "bg-sky-50 text-sky-600",
     title: "Billing",
     items: [
-      "Plans: Starter $50 for 3 months (500 customers, 3 campaigns/month) · Basic $70/month (2,000 customers, 10 campaigns, Menu & Orders) · Pro $140/month (10,000 customers, 50 campaigns, revenue analytics, AI features, bi-weekly AI summary) · Premium $210/month (unlimited, priority support).",
+      "Plans (first month free on every plan): Basic $20/month (1,000 customers, 5 campaigns/month, QR menu up to 40 dishes) · Pro $40/month (5,000 customers, 20 campaigns, unlimited menu & promotions, revenue analytics, AI insights, best time to send, Promo ROI, 2-week AI summary) · Premium $80/month (unlimited customers and campaigns, priority support). Optional one-time setup by ElevateAI: $25 Uganda / $50 Zambia.",
       "Prices are shown in your local currency at today's exchange rate.",
       "Zambia pays by Airtel Money; Uganda pays by MTN Mobile Money. Billing shows the exact number and amount.",
       "After paying, enter the transaction ID from your SMS. Your plan activates once our team confirms the payment.",
@@ -203,7 +203,7 @@ const faqs = [
   {
     question: "What do the plans include?",
     answer:
-      "Starter ($50 for 3 months): up to 500 customers, 3 campaigns a month, QR check-in, dashboard and segments. Basic ($70/month): 2,000 customers, 10 campaigns, plus Menu & Orders. Pro ($140/month): 10,000 customers, 50 campaigns, plus revenue analytics, Promo ROI, AI food insights, AI campaign timing and a bi-weekly AI summary. Premium ($210/month): unlimited customers and campaigns with priority support.",
+      "Every plan starts with 1 month free. Basic ($20/month): up to 1,000 customers, 5 campaigns a month, QR check-in, QR menu ordering (up to 40 dishes), WhatsApp and email campaigns, campaign offers, Google review prompt, dashboard and segments. Pro ($40/month): 5,000 customers, 20 campaigns, unlimited menu and menu promotions, revenue analytics, Promo ROI, AI food insights, best time to send and a 2-week AI summary. Premium ($80/month): unlimited customers and campaigns with priority support. Optional: ElevateAI can connect your WhatsApp and email for you for a one-time $25 (Uganda) or $50 (Zambia). WhatsApp message charges are billed by Meta to your own account.",
   },
   {
     question: "How do I pay for my plan?",

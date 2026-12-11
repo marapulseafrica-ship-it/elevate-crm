@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { getCurrentRestaurant } from "@/lib/queries/restaurant";
 import { getCustomers, getSegmentCounts } from "@/lib/queries/customers";
 import { createClient } from "@/lib/supabase/server";
-import { getPlanLimits, isSuperAdmin, type PlanTier } from "@/lib/plans";
+import { getPlanLimits, isSuperAdmin, type PlanTier, normaliseTier } from "@/lib/plans";
 import { formatRelativeTime, formatNumber } from "@/lib/utils";
 import { Send, AlertCircle, Heart, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
@@ -25,7 +25,7 @@ export default async function CustomersPage({ searchParams }: PageProps) {
   const search = searchParams.search || "";
   const page = parseInt(searchParams.page || "1", 10);
 
-  const tier = (restaurant.subscription_tier ?? "starter") as PlanTier;
+  const tier = normaliseTier(restaurant.subscription_tier);
   const superAdmin = isSuperAdmin(user?.email);
   const planLimits = getPlanLimits(tier);
 

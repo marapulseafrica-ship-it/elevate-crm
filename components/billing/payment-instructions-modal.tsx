@@ -69,7 +69,7 @@ export function PaymentInstructionsModal({ plan, restaurantId, onClose, countryC
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b">
           <h2 className="font-semibold text-slate-800">
-            {submitted ? "Payment Submitted" : `Upgrade to ${plan.label}`}
+            {submitted ? "Payment Submitted" : plan.name === "setup_fee" ? `Pay for ${plan.label}` : `Upgrade to ${plan.label}`}
           </h2>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-700 transition-colors">
             <X className="w-5 h-5" />
@@ -85,7 +85,9 @@ export function PaymentInstructionsModal({ plan, restaurantId, onClose, countryC
             <div>
               <h3 className="font-semibold text-slate-800 text-lg">Payment received — pending approval</h3>
               <p className="text-sm text-slate-500 mt-1">
-                We'll verify your payment and activate your <span className="font-semibold">{plan.label}</span> plan within a few hours. You'll receive an email confirmation.
+                {plan.name === "setup_fee"
+                  ? <>We&apos;ll verify your payment and contact you on WhatsApp to set up your WhatsApp and email accounts.</>
+                  : <>We&apos;ll verify your payment and activate your <span className="font-semibold">{plan.label}</span> plan within a few hours. You&apos;ll receive an email confirmation.</>}
               </p>
             </div>
             <Button onClick={onClose} className="w-full">Done</Button>

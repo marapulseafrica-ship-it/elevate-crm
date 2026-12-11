@@ -1,0 +1,1 @@
+-- Applied via migrations new_plan_lineup + signup_one_month_trial: limits basic 1000/5/40, pro 5000/20/unlimited, premium unlimited; starter -> basic; signup picks plan with 1-month trial.
