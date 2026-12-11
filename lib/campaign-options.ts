@@ -8,11 +8,11 @@ const atLeast = (tier: string, min: PlanTier) =>
 
 export const CAMPAIGN_AUDIENCES: { id: string; label: string; minPlan: PlanTier; hint: string }[] = [
   { id: "all",                 label: "All Customers",          minPlan: "basic",   hint: "Everyone who can receive campaigns" },
-  { id: "inactive_30d",        label: "Inactive (30+ days)",    minPlan: "basic",   hint: "Haven't visited in a month" },
+  { id: "inactive_30d",        label: "Inactive (30–59 days)",  minPlan: "basic",   hint: "Away 1–2 months · gentle nudge" },
   { id: "loyal",               label: "Loyal Customers",        minPlan: "pro",     hint: "5 or more visits" },
   { id: "returning",           label: "Returning Customers",    minPlan: "pro",     hint: "2–4 visits" },
-  { id: "inactive_60d",        label: "Inactive (60+ days)",    minPlan: "pro",     hint: "Haven't visited in 2 months" },
-  { id: "inactive_90d",        label: "Lost (90+ days)",        minPlan: "premium", hint: "Haven't visited in 3 months" },
+  { id: "inactive_60d",        label: "Inactive (60–89 days)",  minPlan: "pro",     hint: "Away 2–3 months · stronger offer" },
+  { id: "inactive_90d",        label: "Lost (90+ days)",        minPlan: "premium", hint: "Away 3+ months · best offer" },
   { id: "birthday_this_month", label: "Birthdays this month",   minPlan: "premium", hint: "Customers with a birthday this month" },
   { id: "referrers",           label: "Top referrers",          minPlan: "premium", hint: "Brought friends before" },
 ];

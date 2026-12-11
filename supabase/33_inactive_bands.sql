@@ -1,0 +1,1 @@
+-- Applied via migration inactive_bands: inactive_30d = 30-59, inactive_60d = 60-89, inactive_90d = 90+ (no overlap).
