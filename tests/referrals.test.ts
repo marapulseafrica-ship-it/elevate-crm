@@ -15,9 +15,12 @@ describe("referrals", () => {
   });
   it("builds the invite link and menu offer", () => {
     expect(referralLink("pizza-palace", "HA56U6")).toMatch(/\/c\/pizza-palace\?ref=HA56U6$/);
-    const p = rewardAsPromo({ referralId: "r1", kind: "friend", percent: 15 }, "rest");
+    const p = rewardAsPromo({ referralId: "r1", kind: "friend", percent: 15, items: [] }, "rest");
     expect(p.discount_value).toBe(15);
     expect(p.applicable_items).toEqual([]);
     expect(p.eligible_segment).toBe("all");
+    const scoped = rewardAsPromo({ referralId: "r2", kind: "referrer", percent: 20, items: ["pizza1"] }, "rest", "Margherita");
+    expect(scoped.applicable_items).toEqual(["pizza1"]);
+    expect(scoped.title).toContain("20% off Margherita");
   });
 });

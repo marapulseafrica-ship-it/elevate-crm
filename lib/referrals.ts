@@ -13,6 +13,22 @@ export interface ReferralSettings {
   referral_enabled?: boolean | null;
   referral_friend_percent?: number | string | null;
   referral_referrer_percent?: number | string | null;
+  referral_friend_items?: string[] | null;
+  referral_referrer_items?: string[] | null;
+}
+
+/** Columns every caller must select for referrals to work. */
+export const REFERRAL_COLUMNS =
+  "subscription_tier, referral_enabled, referral_friend_percent, referral_referrer_percent, referral_friend_items, referral_referrer_items";
+
+/** "any dish", "Margherita" or "Margherita, Pepperoni and 2 more" */
+export async function dishScope(db: SupabaseClient, ids: string[] | null | undefined): Promise<string> {
+  if (!ids?.length) return "any dish";
+  const { data } = await db.from("menu_items").select("name").in("id", ids).eq("is_available", true);
+  const names = (data ?? []).map((d: any) => d.name as string);
+  if (names.length === 0) return "selected dishes";
+  if (names.length <= 2) return names.join(" or ");
+  return `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
 }
 
 /** Referrals are a Pro & Premium feature, and the owner can switch them off. */
@@ -39,17 +55,24 @@ export async function inviteFor(db: SupabaseClient, restaurant: ReferralSettings
   const link = referralLink(restaurant.slug, code as string);
   const friendPct = Number(restaurant.referral_friend_percent ?? 10);
   const youPct = Number(restaurant.referral_referrer_percent ?? 10);
-  const shareText = `Join me at ${restaurant.name}! Check in with my link and get ${friendPct}% off your first order: ${link}`;
+  const [friendScope, referrerScope] = await Promise.all([
+    dishScope(db, restaurant.referral_friend_items),
+    dishScope(db, restaurant.referral_referrer_items),
+  ]);
+  const onWhat = friendScope === "any dish" ? "your first order" : `${friendScope} on your first order`;
+  const shareText = `Join me at ${restaurant.name}! Check in with my link and get ${friendPct}% off ${onWhat}: ${link}`;
   return {
     code: code as string,
     link,
     friendPercent: friendPct,
     referrerPercent: youPct,
+    friendScope,
+    referrerScope,
     whatsappUrl: `https://wa.me/?text=${encodeURIComponent(shareText)}`,
   };
 }
 
-export type ReferralReward = { referralId: string; kind: "friend" | "referrer"; percent: number };
+export type ReferralReward = { referralId: string; kind: "friend" | "referrer"; percent: number; items: string[] };
 
 /**
  * The single best referral reward this customer can use on their next order, if any:
@@ -69,8 +92,8 @@ export async function availableReward(db: SupabaseClient, restaurant: ReferralSe
   const friendPct = Number(restaurant.referral_friend_percent ?? 10);
   const youPct = Number(restaurant.referral_referrer_percent ?? 10);
   const options: ReferralReward[] = [];
-  if (asFriend) options.push({ referralId: asFriend.id, kind: "friend", percent: friendPct });
-  if (asReferrer?.[0]) options.push({ referralId: asReferrer[0].id, kind: "referrer", percent: youPct });
+  if (asFriend) options.push({ referralId: asFriend.id, kind: "friend", percent: friendPct, items: restaurant.referral_friend_items ?? [] });
+  if (asReferrer?.[0]) options.push({ referralId: asReferrer[0].id, kind: "referrer", percent: youPct, items: restaurant.referral_referrer_items ?? [] });
   options.sort((a, b) => b.percent - a.percent);
   return options[0] ?? null;
 }
@@ -93,16 +116,17 @@ export async function releaseReward(db: SupabaseClient, reward: ReferralReward) 
 }
 
 /** Shown on the menu as an offer the customer can see and use. */
-export function rewardAsPromo(reward: ReferralReward, restaurantId: string) {
+export function rewardAsPromo(reward: ReferralReward, restaurantId: string, scope = "any dish") {
+  const on = scope === "any dish" ? "" : ` ${scope}`;
   return {
     id: `referral:${reward.referralId}`,
     restaurant_id: restaurantId,
     campaign_id: null,
-    title: reward.kind === "friend" ? `Welcome gift: ${reward.percent}% off (invited by a friend)` : `Thank-you reward: ${reward.percent}% off for inviting a friend`,
+    title: reward.kind === "friend" ? `Welcome gift: ${reward.percent}% off${on} (invited by a friend)` : `Thank-you reward: ${reward.percent}% off${on} for inviting a friend`,
     discount_type: "percent" as const,
     discount_value: reward.percent,
     eligible_segment: "all" as const,
-    applicable_items: [] as string[],
+    applicable_items: reward.items ?? [],
     expires_at: null,
     is_active: true,
     extracted_from: null,

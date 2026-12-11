@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
   // Resolve restaurant by slug
   const { data: restaurant } = await supabaseAdmin
     .from("restaurants")
-    .select("id, name, email, notification_preferences, country, timezone, subscription_tier, referral_enabled, referral_friend_percent, referral_referrer_percent")
+    .select("id, name, email, notification_preferences, country, timezone, subscription_tier, referral_enabled, referral_friend_percent, referral_referrer_percent, referral_friend_items, referral_referrer_items")
     .eq("slug", slug)
     .eq("is_active", true)
     .single();
@@ -110,7 +110,7 @@ export async function POST(req: NextRequest) {
   const bestPrice = (price: number, itemId: string): { price: number; promoId: string | null } => {
     let out = { price, promoId: null as string | null };
     // Offers never stack: the referral reward is just one more candidate for the best single price
-    if (referral) {
+    if (referral && (referral.items.length === 0 || referral.items.includes(itemId))) {
       const r = Math.round(price * (1 - referral.percent / 100) * 100) / 100;
       if (r < out.price) out = { price: r, promoId: "referral" };
     }

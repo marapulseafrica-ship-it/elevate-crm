@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { normalisePhone } from "@/lib/phone";
 import { signCheckinPass, localDate, clientIp } from "@/lib/checkin-pass";
 import { getOrCreateOptin } from "@/lib/optin";
-import { referralsOn, cleanCode, inviteFor } from "@/lib/referrals";
+import { referralsOn, cleanCode, inviteFor, dishScope } from "@/lib/referrals";
 
 const NEW_CUSTOMERS_PER_IP_PER_HOUR = 50;
 import { createClient } from "@supabase/supabase-js";
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
   // Resolve restaurant by api_key
   const { data: restaurant, error: restaurantErr } = await supabaseAdmin
     .from("restaurants")
-    .select("id, name, email, slug, latitude, longitude, checkin_location_enabled, notification_preferences, country, timezone, whatsapp_phone_number_id, whatsapp_access_token, whatsapp_app_secret, subscription_tier, referral_enabled, referral_friend_percent, referral_referrer_percent")
+    .select("id, name, email, slug, latitude, longitude, checkin_location_enabled, notification_preferences, country, timezone, whatsapp_phone_number_id, whatsapp_access_token, whatsapp_app_secret, subscription_tier, referral_enabled, referral_friend_percent, referral_referrer_percent, referral_friend_items, referral_referrer_items")
     .eq("api_key", api_key)
     .eq("is_active", true)
     .single();
@@ -394,6 +394,7 @@ export async function POST(req: NextRequest) {
     invite: await inviteFor(supabaseAdmin, restaurant, customerId),
     invited_by: invitedBy,
     welcome_percent: invitedBy ? Number(restaurant.referral_friend_percent ?? 10) : null,
+    welcome_scope: invitedBy ? await dishScope(supabaseAdmin, (restaurant as any).referral_friend_items) : null,
   });
 }
 

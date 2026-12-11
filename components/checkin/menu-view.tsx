@@ -31,7 +31,7 @@ interface Props {
   combos?: LiveCombo[];
   seasonal?: { id: string; title: string; emoji: string; until: string | null }[];
   timed?: { id: string; kind: "happy_hour" | "flash_sale"; title: string; endsAt: string | null; untilTime: string | null; onePerCustomer: boolean }[];
-  invite?: { code: string; link: string; friendPercent: number; referrerPercent: number; whatsappUrl: string } | null;
+  invite?: { code: string; link: string; friendPercent: number; referrerPercent: number; friendScope?: string; referrerScope?: string; whatsappUrl: string } | null;
 }
 
 // Live "ends in 1:23:45" for flash sales

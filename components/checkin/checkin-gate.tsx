@@ -10,7 +10,7 @@ interface Props {
   apiKey: string;
   slug: string;
   locationEnabled: boolean;
-  invite?: { code: string; by: string; percent: number } | null;
+  invite?: { code: string; by: string; percent: number; scope: string } | null;
 }
 
 const sessionKey = (slug: string) => `elevate_menu_session_${slug}`;

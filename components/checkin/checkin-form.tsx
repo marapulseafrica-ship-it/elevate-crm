@@ -13,7 +13,7 @@ interface Props {
   apiKey: string;
   slug: string;
   locationEnabled: boolean;
-  invite?: { code: string; by: string; percent: number } | null;
+  invite?: { code: string; by: string; percent: number; scope: string } | null;
 }
 
 interface Invite {
@@ -21,6 +21,8 @@ interface Invite {
   link: string;
   friendPercent: number;
   referrerPercent: number;
+  friendScope?: string;
+  referrerScope?: string;
   whatsappUrl: string;
 }
 
@@ -34,6 +36,7 @@ interface CheckinResult {
   invite?: Invite | null;
   invitedBy?: string | null;
   welcomePercent?: number | null;
+  welcomeScope?: string | null;
 }
 
 const storageKey = (slug: string) => `elevate_checkin_${slug}`;
@@ -121,7 +124,7 @@ export function CheckinForm({ restaurantName, logoUrl, apiKey, slug, locationEna
         setSubmittedName(name);
         setResult({
           is_new: data.is_new, visit_number: data.visit_number, pass: data.pass, already: !!data.already_checked_in,
-          optin: data.optin ?? null, invite: data.invite ?? null, invitedBy: data.invited_by ?? null, welcomePercent: data.welcome_percent ?? null,
+          optin: data.optin ?? null, invite: data.invite ?? null, invitedBy: data.invited_by ?? null, welcomePercent: data.welcome_percent ?? null, welcomeScope: data.welcome_scope ?? null,
         });
       }
     } catch {
@@ -184,7 +187,7 @@ export function CheckinForm({ restaurantName, logoUrl, apiKey, slug, locationEna
           )}
           {result.invitedBy && result.welcomePercent && (
             <div className="mt-5 rounded-xl border border-orange-200 bg-orange-50 p-4 text-left">
-              <p className="text-sm font-semibold text-orange-900">🎁 {result.welcomePercent}% off your first order</p>
+              <p className="text-sm font-semibold text-orange-900">🎁 {result.welcomePercent}% off{result.welcomeScope && result.welcomeScope !== "any dish" ? ` ${result.welcomeScope}` : ""} on your first order</p>
               <p className="text-xs text-orange-800 mt-1">A welcome gift because {result.invitedBy} invited you. It&apos;s already applied on the menu.</p>
             </div>
           )}
@@ -219,7 +222,7 @@ export function CheckinForm({ restaurantName, logoUrl, apiKey, slug, locationEna
           <p className="text-sm text-slate-500 mt-1">Check in to earn loyalty rewards</p>
           {invite && (
             <div className="mt-4 rounded-xl bg-orange-50 border border-orange-200 px-3 py-2.5 text-sm text-orange-900">
-              🎁 <b>{invite.by}</b> invited you — get <b>{invite.percent}% off</b> your first order.
+              🎁 <b>{invite.by}</b> invited you — get <b>{invite.percent}% off</b>{invite.scope !== "any dish" ? <> {invite.scope}</> : null} on your first order.
             </div>
           )}
         </div>
@@ -313,8 +316,8 @@ export function InviteCard({ invite, restaurantName }: { invite: Invite; restaur
     <div className="mt-5 rounded-xl border border-slate-200 bg-white p-4 text-left">
       <p className="text-sm font-semibold text-slate-800">Invite a friend to {restaurantName}</p>
       <p className="text-xs text-slate-500 mt-1">
-        They get <b>{invite.friendPercent}% off</b> their first order. When they come and their order is served,
-        you get <b>{invite.referrerPercent}% off</b> your next one.
+        They get <b>{invite.friendPercent}% off{invite.friendScope && invite.friendScope !== "any dish" ? ` ${invite.friendScope}` : ""}</b> on their first order.
+        When they come and their order is served, you get <b>{invite.referrerPercent}% off{invite.referrerScope && invite.referrerScope !== "any dish" ? ` ${invite.referrerScope}` : ""}</b> on your next one.
       </p>
       <a
         href={invite.whatsappUrl}

@@ -49,6 +49,10 @@ export default async function ReferralsPage() {
     .limit(200);
 
   const list = (rows ?? []) as unknown as ReferralRow[];
+  const { data: dishes } = await supabase
+    .from("menu_items").select("id, name, price, menu_categories(name)")
+    .eq("restaurant_id", restaurant.id).eq("is_available", true).order("name");
+  const menu = (dishes ?? []).map((d: any) => ({ id: d.id as string, name: d.name as string, category: (d.menu_categories?.name as string) ?? "Other" }));
   const count = (s: string) => list.filter((x) => x.status === s).length;
 
   return (
@@ -74,6 +78,9 @@ export default async function ReferralsPage() {
           enabled={r.referral_enabled !== false}
           friendPercent={Number(r.referral_friend_percent ?? 10)}
           referrerPercent={Number(r.referral_referrer_percent ?? 10)}
+          friendItems={(r.referral_friend_items ?? []) as string[]}
+          referrerItems={(r.referral_referrer_items ?? []) as string[]}
+          menu={menu}
         />
 
         <Card className="p-5 bg-white">
@@ -82,7 +89,7 @@ export default async function ReferralsPage() {
             <li>Only a <b>new phone number</b> can be referred — existing customers can&apos;t be &quot;invited&quot;, and nobody can invite themselves.</li>
             <li>A referral is <b>confirmed when the friend&apos;s order is marked Completed</b> — proof they really came in. You can also confirm or reject by hand below.</li>
             <li>Each customer can earn at most <b>{REFERRAL_MONTHLY_CAP} rewards a month</b>; extra referrals show as &quot;Over monthly limit&quot;.</li>
-            <li>Rewards are one-time discounts on the menu. They never stack with other offers — each dish gets the single best price.</li>
+            <li>Rewards are one-time discounts on the menu — on the whole menu or only the dishes you pick. They never stack with other offers: each dish gets the single best price. Combos are not discounted.</li>
           </ul>
         </Card>
 
