@@ -173,9 +173,9 @@ export default function SignupPage() {
                 ))}
               </div>
               <p className="text-xs text-muted-foreground">
-                {plan === "basic" && "250 customers · 2 campaigns/month · QR menu up to 10 dishes"}
-                {plan === "pro" && "500 customers · 4 campaigns/month · 20 dishes + AI insights & analytics"}
-                {plan === "premium" && "1,000 customers · 6 campaigns/month · 40 dishes · priority support"}
+                {plan === "basic" && "250 customers · 2 campaigns/month · your whole menu on the QR menu"}
+                {plan === "pro" && "500 customers · 4 campaigns/month · AI insights & analytics"}
+                {plan === "premium" && "1,000 customers · 6 campaigns/month · priority support"}
                 {" "}· No payment until your free month ends.
               </p>
             </div>

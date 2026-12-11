@@ -1,0 +1,1 @@
+-- Applied via migration menu_unlimited_all_plans: plan_menu_item_limit returns null (no dish limit).
