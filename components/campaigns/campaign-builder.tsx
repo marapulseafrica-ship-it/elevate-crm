@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/client";
 import { Users, Heart, UserPlus, Flame, Send, Star, Clock, Calendar, CheckCircle2, AlertCircle, Lock, Repeat, Moon, Cake, Share2, Megaphone, Gift, Hand, Zap, Wand2, SlidersHorizontal } from "lucide-react";
 import { CAMPAIGN_AUDIENCES, CAMPAIGN_TYPES, audienceAllowed, typeAllowed, planLabel } from "@/lib/campaign-options";
+import { parseDays, parseHours, parseFlashHours } from "@/lib/schedule-parse";
 import type { MessageTemplate, AudienceSegment, CampaignType } from "@/types/database";
 
 interface Props {
@@ -76,6 +77,8 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
   const [flashHours, setFlashHours] = useState<number>(3);
   const [customFilter, setCustomFilter] = useState({ min_visits: "", max_visits: "", min_days_away: "", max_days_away: "" });
   const [customReach, setCustomReach]   = useState<{ whatsapp: number; email: number } | null>(null);
+  const [scheduleTouched, setScheduleTouched] = useState(false); // once set by hand, stop auto-filling
+  const [flashTouched, setFlashTouched]       = useState(false);
 
   // duration (required)
   const [durationDays, setDurationDays]         = useState<number>(30);
@@ -133,6 +136,34 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
 
   const isHappy = selectedType === "happy_hour";
   const isFlash = selectedType === "flash_sale";
+
+  // Days / hours / sale length written in the message
+  const DAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const plannedSend = showSchedule && scheduledAt ? new Date(scheduledAt) : new Date();
+  const msgDays = isHappy ? parseDays(messageBody) : null;
+  const msgHours = isHappy ? parseHours(messageBody) : null;
+  const msgFlash = isFlash ? parseFlashHours(messageBody, plannedSend) : null;
+
+  // Auto-fill the buttons from the words (until the owner sets them by hand)
+  useEffect(() => {
+    if (isHappy && !scheduleTouched) {
+      if (msgDays) setHappyDays(msgDays);
+      if (msgHours) { setHappyStart(msgHours.start); setHappyEnd(msgHours.end); }
+    }
+    if (isFlash && !flashTouched && msgFlash) setFlashHours(msgFlash);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messageBody, selectedType, scheduledAt, showSchedule]);
+
+  // Words and settings must agree, or customers are told one thing and charged another
+  const sameDays = (a: number[], b: number[]) => a.length === b.length && a.every((d) => b.includes(d));
+  const mismatches: string[] = [];
+  if (isHappy && msgDays && !sameDays(msgDays, happyDays))
+    mismatches.push(`Your message says ${msgDays.map((d) => DAY_SHORT[d]).join(", ")} but the days ticked are ${happyDays.map((d) => DAY_SHORT[d]).join(", ") || "none"}.`);
+  if (isHappy && msgHours && (msgHours.start !== happyStart || msgHours.end !== happyEnd))
+    mismatches.push(`Your message says ${msgHours.start}–${msgHours.end} but the happy hour is set to ${happyStart}–${happyEnd}.`);
+  if (isFlash && msgFlash && msgFlash !== flashHours)
+    mismatches.push(`Your message suggests ${msgFlash} hour${msgFlash > 1 ? "s" : ""} but the sale length is ${flashHours} hour${flashHours > 1 ? "s" : ""}.`);
+  const flashEnds = new Date(plannedSend.getTime() + flashHours * 3600 * 1000);
   const filterJson = () => Object.fromEntries(Object.entries(customFilter).filter(([, v]) => v !== "").map(([k, v]) => [k, Number(v)]));
 
   // Live count for the Custom group
@@ -191,6 +222,10 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
     }
     if ((isHappy || isFlash) && !offer.enabled) {
       showToast("error", `A ${isHappy ? "Happy Hour" : "Flash Sale"} needs a discount: tick "Add a menu offer" and pick the dishes.`);
+      return;
+    }
+    if (mismatches.length) {
+      showToast("error", "Your message and the times don't match — fix the red warning first.");
       return;
     }
     if (isHappy && (happyDays.length === 0 || !happyStart || !happyEnd || happyStart >= happyEnd)) {
@@ -511,20 +546,30 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
               <p className="text-sm font-semibold text-violet-800 mb-2">🍹 Happy hour times</p>
               <div className="flex gap-1 mb-2">
                 {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d, i) => (
-                  <button key={d} type="button" onClick={() => setHappyDays(happyDays.includes(i) ? happyDays.filter((x) => x !== i) : [...happyDays, i].sort())}
+                  <button key={d} type="button" onClick={() => { setScheduleTouched(true); setHappyDays(happyDays.includes(i) ? happyDays.filter((x) => x !== i) : [...happyDays, i].sort()); }}
                     className={`flex-1 text-xs py-1.5 rounded border ${happyDays.includes(i) ? "bg-violet-600 border-violet-600 text-white" : "bg-white text-slate-600"}`}>{d}</button>
                 ))}
               </div>
               <div className="flex items-center gap-2">
-                <Input type="time" value={happyStart} onChange={(e) => setHappyStart(e.target.value)} className="w-28 h-8" />
+                <Input type="time" value={happyStart} onChange={(e) => { setScheduleTouched(true); setHappyStart(e.target.value); }} className="w-28 h-8" />
                 <span className="text-slate-400">to</span>
-                <Input type="time" value={happyEnd} onChange={(e) => setHappyEnd(e.target.value)} className="w-28 h-8" />
+                <Input type="time" value={happyEnd} onChange={(e) => { setScheduleTouched(true); setHappyEnd(e.target.value); }} className="w-28 h-8" />
               </div>
-              <p className="text-[11px] text-violet-700 mt-2">The discount only works during these hours (restaurant time), every chosen day until the campaign ends. Tip: pick your quietest hours.</p>
+              <p className="text-[11px] text-violet-700 mt-2">The discount only works during these hours (restaurant time), every chosen day until the campaign ends. Days and times you write in the message fill these in automatically. Tip: pick your quietest hours.</p>
             </div>
           )}
           {isFlash && (
-            <p className="mt-3 text-[11px] text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">⚡ Flash sale: shows a countdown on the menu and each customer can use it on one order only.</p>
+            <p className="mt-3 text-[11px] text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+              ⚡ Flash sale: shows a countdown on the menu and each customer can use it on one order only.
+              {" "}<b>Ends {flashEnds.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</b>
+              {" "}({flashHours} hour{flashHours > 1 ? "s" : ""} after {showSchedule && scheduledAt ? "the scheduled send" : "sending"}). Words like &quot;today only&quot; or &quot;for 3 hours&quot; set this automatically.
+            </p>
+          )}
+          {mismatches.length > 0 && (
+            <div className="mt-3 rounded-lg border-2 border-red-300 bg-red-50 px-3 py-2 space-y-1">
+              {mismatches.map((m) => <p key={m} className="text-xs text-red-700 font-medium">⛔ {m}</p>)}
+              <p className="text-[11px] text-red-600">Change the message or the settings so they match — this campaign can&apos;t be sent until they do.</p>
+            </div>
           )}
         </div>
 
@@ -538,8 +583,8 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
 
           {isFlash ? (
             <div className="flex flex-wrap gap-2">
-              {[1, 2, 3, 6, 12, 24].map((h) => (
-                <button key={h} type="button" onClick={() => setFlashHours(h)}
+              {Array.from(new Set([1, 2, 3, 6, 12, 24, flashHours])).sort((a, b) => a - b).map((h) => (
+                <button key={h} type="button" onClick={() => { setFlashTouched(true); setFlashHours(h); }}
                   className={`px-3 py-1.5 rounded-lg border text-sm font-medium ${flashHours === h ? "border-red-500 bg-red-50 text-red-700" : "border-slate-200 text-slate-600"}`}>
                   {h} hour{h > 1 ? "s" : ""}
                 </button>
@@ -653,7 +698,7 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
           {/* Send Now */}
           <Button
             className="w-full"
-            disabled={saving || audienceCount === 0 || !campaignName.trim() || !messageBody.trim() || campaignLimitReached}
+            disabled={saving || audienceCount === 0 || !campaignName.trim() || !messageBody.trim() || campaignLimitReached || mismatches.length > 0}
             onClick={() => handleSend("now")}
           >
             <Send className="w-4 h-4 mr-2" />
@@ -664,7 +709,7 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
             <Button
               variant="outline"
               className="w-full"
-              disabled={saving || !scheduledAt || audienceCount === 0 || !campaignName.trim() || !messageBody.trim() || campaignLimitReached}
+              disabled={saving || !scheduledAt || audienceCount === 0 || !campaignName.trim() || !messageBody.trim() || campaignLimitReached || mismatches.length > 0}
               onClick={() => handleSend("later")}
             >
               <Clock className="w-4 h-4 mr-2" />
