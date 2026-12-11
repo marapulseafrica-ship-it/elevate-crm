@@ -99,6 +99,14 @@ export async function POST(req: NextRequest) {
     if (clash) return reject(`Another happy hour ("${clash.title}") already runs at overlapping days and times. Change the times or end that one first.`, 409);
     timing = { ...timing, days_of_week: days, start_time: sch.start, end_time: sch.end, starts_at: campaign.scheduled_at };
   }
+  // Normal campaigns (and happy hours) run at least 3 days — short sales are Flash Sales (Premium)
+  if (kind !== "flash_sale") {
+    const start = new Date(campaign.scheduled_at ?? nowIso).getTime();
+    const end = campaign.ends_at ? new Date(campaign.ends_at).getTime() : 0;
+    if (end - start < 3 * 24 * 3600 * 1000 - 60 * 1000) {
+      return reject("Campaigns run for at least 3 days. For a short sale, use a Flash Sale (Premium).");
+    }
+  }
   if (kind === "flash_sale") {
     const start = new Date(campaign.scheduled_at ?? nowIso).getTime();
     const end = campaign.ends_at ? new Date(campaign.ends_at).getTime() : 0;

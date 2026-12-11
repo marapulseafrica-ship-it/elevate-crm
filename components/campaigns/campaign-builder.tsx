@@ -115,7 +115,21 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
     }
   };
 
-  const previewMessage = `Hi John, here's a message from ${restaurantName}: ${messageBody.trim()} Reply STOP to stop receiving offers.`;
+  const previewMessage = `Hi John, thank you for being a valued guest at ${restaurantName}. We have something special for you: ${messageBody.trim()} We look forward to welcoming you back soon. Reply STOP to stop receiving these messages.`;
+
+  // Upgrade nudges: the words describe a feature this plan doesn't have
+  const lower = messageBody.toLowerCase();
+  const nudges: string[] = [];
+  const lvl = tier === "premium" ? 3 : tier === "pro" ? 2 : 1;
+  if (lvl < 3 && /happy\s*hour/.test(lower)) nudges.push("Want the discount to only work during set hours (e.g. 15:00–17:00) with a banner on the menu? That's the Happy Hour campaign on Premium.");
+  if (lvl < 3 && /(flash\s*sale|next \d+\s*hours?|today only|only \d+\s*hours?|for \d+\s*hours)/.test(lower)) nudges.push("For a sale that lasts only a few hours, with a countdown and one order per customer, use Flash Sale on Premium. Normal campaigns run at least 3 days.");
+  if (lvl < 3 && /birthday/.test(lower)) nudges.push("Birthday Treat on Premium sends this only to customers with a birthday this month.");
+  if (lvl < 2 && /(christmas|easter|valentine|independence|new year|holiday|festive|eid|heroes)/.test(lower)) nudges.push("Holiday & Seasonal on Pro switches the offer on and off by itself and shows a holiday banner on your menu.");
+  if (lvl < 2 && /(loyal|regulars|vip)/.test(lower)) nudges.push("Want to send this only to your loyal customers? Targeting loyal and returning customers is on Pro.");
+
+  // Tone tip: Meta can reject or limit pushy marketing
+  const capsWords = (messageBody.match(/\b[A-Z]{3,}\b/g) ?? []).filter((w) => !["WHATSAPP", "STOP", "BOGOF", "VIP", "BBQ"].includes(w));
+  const pushy = /(act now|limited time|hurry|last chance!!|!!!|buy now)/i.test(messageBody) || capsWords.length >= 3;
 
   const isHappy = selectedType === "happy_hour";
   const isFlash = selectedType === "flash_sale";
@@ -198,6 +212,11 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
     if (isFlash) {
       campaignEndsAt = new Date(new Date(sendTime).getTime() + flashHours * 3600 * 1000).toISOString();
     } else if (useCustomDuration && customEndsAt) {
+      if (new Date(localDatetimeToISO(customEndsAt)).getTime() - new Date(sendTime).getTime() < 3 * 24 * 3600 * 1000) {
+        setSaving(false);
+        showToast("error", "Campaigns run for at least 3 days. For a short sale, use a Flash Sale (Premium).");
+        return;
+      }
       campaignEndsAt = localDatetimeToISO(customEndsAt);
     } else {
       const d = new Date(sendTime);
@@ -448,6 +467,21 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
             Just write your offer or message. The greeting{channel !== "whatsapp" ? ", your logo and the unsubscribe link are" : " and closing are"} added automatically when sent.
           </p>
 
+          {nudges.length > 0 && (
+            <div className="mt-2 space-y-1">
+              {nudges.map((n) => (
+                <p key={n} className="text-xs bg-indigo-50 text-indigo-800 border border-indigo-100 rounded-md px-3 py-2">
+                  💡 {n} <a href="/billing" className="font-semibold underline">Upgrade</a>
+                </p>
+              ))}
+            </div>
+          )}
+          {pushy && (
+            <p className="mt-2 text-xs bg-amber-50 text-amber-800 border border-amber-200 rounded-md px-3 py-2">
+              ⚠️ Tone tip: WhatsApp can block messages that feel pushy (ALL CAPS, &quot;ACT NOW&quot;, &quot;LIMITED TIME&quot;, lots of !!!). Friendly and specific works better, e.g. &quot;25% off pizza until Sunday — see you soon!&quot;
+            </p>
+          )}
+
           {messageBody && channel !== "email" && (
             <div className="mt-3 p-3 rounded-lg bg-green-50 border border-green-100">
               <p className="text-xs text-slate-500 mb-1">WhatsApp preview</p>
@@ -546,7 +580,7 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
               <Calendar className="w-4 h-4 text-slate-400 shrink-0" />
               <Input
                 type="datetime-local"
-                min={minDatetime()}
+                min={new Date(Date.now() + 3 * 24 * 3600 * 1000).toISOString().slice(0, 16)}
                 value={customEndsAt}
                 onChange={(e) => setCustomEndsAt(e.target.value)}
                 className="text-sm max-w-xs"

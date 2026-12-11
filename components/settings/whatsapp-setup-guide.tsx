@@ -21,8 +21,9 @@ interface Props {
   };
 }
 
+// Longer fixed wording around the 3 variables so Meta doesn't reject it for "too many variables"
 export const TEMPLATE_BODY =
-  "Hi {{1}}, here's a message from {{2}}:\n\n{{3}}\n\nReply STOP to stop receiving offers.";
+  "Hi {{1}}, thank you for being a valued guest at {{2}}. We have something special for you:\n\n{{3}}\n\nWe look forward to welcoming you back soon. Reply STOP to stop receiving these messages.";
 
 /* ───────────────────────── small building blocks ───────────────────────── */
 
@@ -285,16 +286,16 @@ export function WhatsAppSetupGuide({ webhookUrl, verifyToken, status }: Props) {
               <div className="rounded-lg border p-2 sm:col-span-2 border-amber-300 bg-amber-50"><div className="text-amber-700">Language</div><div className="font-semibold text-slate-800">English <span className="font-normal text-amber-700">(choose plain &quot;English&quot;, not &quot;English (US)&quot; or &quot;English (UK)&quot;)</span></div></div>
             </div>
             <CopyField label="Body (copy & paste exactly)" value={TEMPLATE_BODY} mono={false} />
-            <p className="text-xs text-slate-500 mt-2">When Meta asks for sample values, enter e.g. <i>Mary</i> for {"{{1}}"}, <i>your restaurant name</i> for {"{{2}}"}, and <i>Enjoy 20% off this weekend!</i> for {"{{3}}"}.</p>
+            <p className="text-xs text-slate-500 mt-2">When Meta asks for sample values, enter e.g. <i>Mary</i> for {"{{1}}"}, <i>your restaurant name</i> for {"{{2}}"}, and <i>Enjoy 20% off this weekend!</i> for {"{{3}}"}. Already approved the older, shorter template? It still works — no need to change it.</p>
 
             <div className="mt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500">What your customers will see</div>
             <div className="mt-1 rounded-xl bg-[#e5ddd5] p-3 max-w-xs">
               <div className="bg-white rounded-lg rounded-tl-none shadow-sm px-3 py-2 text-[13px] text-slate-800 leading-snug">
-                Hi <b className="text-green-700">Mary</b>, here&apos;s a message from <b className="text-green-700">Mama&apos;s Kitchen</b>:
+                Hi <b className="text-green-700">Mary</b>, thank you for being a valued guest at <b className="text-green-700">Mama&apos;s Kitchen</b>. We have something special for you:
                 <br /><br />
                 <b className="text-green-700">Enjoy 20% off this weekend! Show this message at the till.</b>
                 <br /><br />
-                Reply STOP to stop receiving offers.
+                We look forward to welcoming you back soon. Reply STOP to stop receiving these messages.
                 <div className="text-[10px] text-slate-400 text-right mt-1">12:30 ✓✓</div>
               </div>
             </div>
