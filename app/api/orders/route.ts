@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { sendEmail } from "@/lib/email";
 import { verifyCheckinPass } from "@/lib/checkin-pass";
+import { getLiveCombos } from "@/lib/combos";
 
 const MAX_ORDERS_PER_HOUR = 6;
 
@@ -14,7 +15,8 @@ const supabaseAdmin = createClient(
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? "https://elevate-crm-gamma.vercel.app";
 
 interface OrderItemInput {
-  menu_item_id: string;
+  menu_item_id?: string;
+  combo_id?: string;   // a combo deal / family package
   qty: number;
 }
 
@@ -39,7 +41,7 @@ export async function POST(req: NextRequest) {
   // Resolve restaurant by slug
   const { data: restaurant } = await supabaseAdmin
     .from("restaurants")
-    .select("id, name, email, notification_preferences, country")
+    .select("id, name, email, notification_preferences, country, timezone")
     .eq("slug", slug)
     .eq("is_active", true)
     .single();
@@ -82,7 +84,7 @@ export async function POST(req: NextRequest) {
   const [{ data: livePromos }, { data: received }] = await Promise.all([
     supabaseAdmin
       .from("menu_promotions")
-      .select("id, expires_at, eligible_segment, campaign_id, discount_type, discount_value, applicable_items")
+      .select("id, expires_at, starts_at, eligible_segment, campaign_id, discount_type, discount_value, applicable_items")
       .eq("restaurant_id", restaurant.id)
       .eq("is_active", true),
     supabaseAdmin
@@ -92,6 +94,7 @@ export async function POST(req: NextRequest) {
   const receivedCampaigns = new Set((received ?? []).map((r: any) => r.campaign_id));
   const usablePromos = (livePromos ?? []).filter((p: any) => {
     if (p.expires_at && p.expires_at <= nowIso) return false;
+    if (p.starts_at && p.starts_at > nowIso) return false;
     if (p.campaign_id) return receivedCampaigns.has(p.campaign_id);
     return !p.eligible_segment || p.eligible_segment === "all" || p.eligible_segment === customer.segment;
   });
@@ -133,25 +136,35 @@ export async function POST(req: NextRequest) {
   }
 
   // Fetch menu item prices from DB — never trust client prices
-  const itemIds: string[] = (items as OrderItemInput[]).map((i) => i.menu_item_id);
-  const { data: menuItems } = await supabaseAdmin
-    .from("menu_items")
-    .select("id, name, price, is_available")
-    .eq("restaurant_id", restaurant.id)
-    .in("id", itemIds);
+  const dishInputs = (items as OrderItemInput[]).filter((i) => i.menu_item_id);
+  const comboInputs = (items as OrderItemInput[]).filter((i) => i.combo_id);
+  const itemIds: string[] = dishInputs.map((i) => i.menu_item_id!);
+  const { data: menuItems } = itemIds.length
+    ? await supabaseAdmin.from("menu_items").select("id, name, price, is_available").eq("restaurant_id", restaurant.id).in("id", itemIds)
+    : { data: [] as any[] };
 
-  if (!menuItems?.length) {
-    return NextResponse.json({ success: false, error: "No valid menu items found" }, { status: 400 });
-  }
-
-  const itemMap = new Map(menuItems.map((m) => [m.id, m]));
+  const itemMap = new Map((menuItems ?? []).map((m: any) => [m.id, m]));
 
   // Build order line items and compute total
-  const lineItems: { menu_item_id: string; item_name: string; item_price: number; quantity: number; subtotal: number }[] = [];
+  const lineItems: { menu_item_id: string | null; combo_id?: string | null; item_name: string; item_price: number; quantity: number; subtotal: number }[] = [];
   let totalAmount = 0;
 
-  for (const input of items as OrderItemInput[]) {
-    const menuItem = itemMap.get(input.menu_item_id);
+  // Combo deals: must be live right now (dates, days, lunch hours); price comes from the database
+  if (comboInputs.length) {
+    const tz = (restaurant as any).timezone || (restaurant.country === "UG" ? "Africa/Kampala" : "Africa/Lusaka");
+    const live = new Map((await getLiveCombos(supabaseAdmin, restaurant.id, tz)).map((c) => [c.id, c]));
+    for (const input of comboInputs) {
+      const combo = live.get(String(input.combo_id));
+      if (!combo) continue;
+      const qty = Math.max(1, Math.min(20, Math.floor(input.qty)));
+      const subtotal = combo.price * qty;
+      totalAmount += subtotal;
+      lineItems.push({ menu_item_id: null, combo_id: combo.id, item_name: `Combo: ${combo.name} (${combo.items.map((i) => `${i.quantity}× ${i.name}`).join(", ")})`, item_price: combo.price, quantity: qty, subtotal });
+    }
+  }
+
+  for (const input of dishInputs) {
+    const menuItem: any = itemMap.get(input.menu_item_id!);
     if (!menuItem || !menuItem.is_available) continue;
     const qty = Math.max(1, Math.floor(input.qty));
     // Best offer this customer is entitled to for this dish

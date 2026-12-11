@@ -25,6 +25,7 @@ export const CAMPAIGN_TYPES: { id: string; label: string; minPlan: PlanTier; sug
   { id: "loyalty_reward", label: "Reward Loyal Customers", minPlan: "pro",     suggestion: "Thank you for being one of our regulars! Your next meal comes with a free drink on us." },
   { id: "welcome",        label: "Welcome New Customers",  minPlan: "pro",     suggestion: "Thanks for visiting us for the first time! Come back within 2 weeks for 10% off." },
   { id: "referral",       label: "Bring a Friend",         minPlan: "pro",     suggestion: "Bring a friend this week and you both get 10% off your meal." },
+  { id: "seasonal",       label: "Holiday & Seasonal",     minPlan: "pro",     suggestion: "Celebrate the holiday with us! Enjoy our special festive offer this week — book your table now." },
   { id: "birthday",       label: "Birthday Treat",         minPlan: "premium", suggestion: "Happy birthday from all of us! Celebrate with us this month and get a free dessert." },
 ];
 

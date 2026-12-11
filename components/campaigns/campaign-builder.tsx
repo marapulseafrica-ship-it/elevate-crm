@@ -39,7 +39,7 @@ const AUD_COLOR: Record<string, string> = {
   inactive_90d: "bg-red-100 text-red-700", birthday_this_month: "bg-pink-100 text-pink-700", referrers: "bg-purple-100 text-purple-700",
 };
 const TYPE_ICON: Record<string, any> = {
-  win_back: Flame, promotion: Send, general: Megaphone, loyalty_reward: Star, welcome: Hand, referral: Share2, birthday: Gift,
+  win_back: Flame, promotion: Send, general: Megaphone, loyalty_reward: Star, welcome: Hand, referral: Share2, birthday: Gift, seasonal: Calendar,
 };
 
 function localDatetimeToISO(local: string): string {

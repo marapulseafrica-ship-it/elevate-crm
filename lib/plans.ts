@@ -51,11 +51,14 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
       "Campaign types: Win back, Promotion, Announcement",
       "Campaign offers linked to dishes",
       "Menu promotions (always-on discounts)",
+      "Combo deals & family packages (2 live)",
       "Google review prompt after ordering",
       "Dashboard, segments & campaign history",
       "Notifications & weekly report",
     ],
     notIncluded: [
+      "Lunch combos (set days & hours)",
+      "Holiday & seasonal promotions",
       "Campaigns to loyal, new or returning customers",
       "Reward, Welcome & Bring-a-friend campaigns",
       "Revenue analytics",
@@ -80,7 +83,9 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
       "4 campaigns per month",
       "Everything in Basic",
       "Target loyal, new & returning customers",
-      "More campaign types: Reward loyal, Welcome, Bring a friend",
+      "More campaign types: Reward loyal, Welcome, Bring a friend, Holiday",
+      "Up to 10 live combos + lunch combos (set days & hours)",
+      "Holiday & seasonal promotions with menu banner & holiday calendar",
       "Revenue analytics (campaign vs walk-in)",
       "AI food insights (best & unsold dishes)",
       "Best time to send campaigns",
@@ -106,6 +111,7 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
       "Campaigns to up to 1,000 customers",
       "6 campaigns per month",
       "Everything in Pro",
+      "Unlimited combo deals",
       "Birthday campaigns & birthday-month targeting",
       "Target lost customers (90+ days) & top referrers",
       "Priority support (WhatsApp, same day)",
@@ -126,6 +132,9 @@ const FEATURE_TIER_MAP: Record<string, PlanTier> = {
   menu:             "basic",     // whole menu on every plan
   analytics:        "basic",
   menu_promotions:  "basic",   // always-on menu discounts on every plan
+  combos:           "basic",   // Basic: 2 live combos, all-day only
+  combo_timing:     "pro",     // lunch hours / day-of-week combos
+  seasonal_promos:  "pro",     // scheduled holiday & seasonal promotions
   revenue_analytics:"pro",
   ai_insights:      "pro",
   ai_timing:        "pro",
@@ -152,6 +161,12 @@ export function getPlanLimits(tier: PlanTier): PlanLimits {
 export function isSuperAdmin(email: string | null | undefined): boolean {
   if (!email) return false;
   return email === process.env.NEXT_PUBLIC_SUPER_ADMIN_EMAIL;
+}
+
+// Live combo deals per plan (null = no limit). Mirrors plan_combo_limit() in the database.
+export function comboLimitFor(tier: PlanTier | string): number | null {
+  const t = normaliseTier(tier);
+  return t === "premium" ? null : t === "pro" ? 10 : 2;
 }
 
 export function getMonthsForPlan(_tier: PlanTier | string): number {

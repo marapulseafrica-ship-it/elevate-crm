@@ -2,7 +2,7 @@ import { currencyFor } from "@/lib/countries";
 import { Header } from "@/components/dashboard/header";
 import { getCurrentRestaurant } from "@/lib/queries/restaurant";
 import { createClient } from "@/lib/supabase/server";
-import { canAccess, isSuperAdmin, getPlanLimits, type PlanTier, normaliseTier } from "@/lib/plans";
+import { canAccess, isSuperAdmin, getPlanLimits, normaliseTier, comboLimitFor, type PlanTier } from "@/lib/plans";
 import { LockedFeature } from "@/components/billing/locked-feature";
 import { getMenuCategories, getMenuItems, getMenuPromotions, getOrders } from "@/lib/queries/menu";
 import { MenuPageTabs } from "@/components/menu/menu-page-tabs";
@@ -66,6 +66,10 @@ export default async function MenuPage() {
           canAccessAi={canAccessAi}
           canAccessPromotions={canAccessPromotions}
           menuLimit={Number.isFinite(menuLimit) ? menuLimit : null}
+          comboLimit={superAdmin ? null : comboLimitFor(tier)}
+          canComboTiming={superAdmin || canAccess(tier, "combo_timing")}
+          canSeasonal={superAdmin || canAccess(tier, "seasonal_promos")}
+          country={restaurant.country}
         />
       </div>
     </>

@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import type { MenuCategory, MenuItem, MenuPromotion } from "@/types/database";
+import type { LiveCombo } from "@/lib/combos";
 import { ShoppingCart, Plus, Minus, Trash2, CheckCircle, UtensilsCrossed, Star, ExternalLink, X } from "lucide-react";
 
 interface CartItem {
@@ -26,7 +27,11 @@ interface Props {
   customerSegment: string;
   pass: string;
   optinLink?: string | null;
+  combos?: LiveCombo[];
+  seasonal?: { id: string; title: string; emoji: string; until: string | null }[];
 }
+
+const COMBO_EMOJI: Record<string, string> = { combo: "🍔", couple: "❤️", family: "👨‍👩‍👧‍👦", lunch: "🕛" };
 
 function applyPromo(
   price: number,
@@ -119,7 +124,7 @@ function WhatsAppOptinBanner({ link, restaurantName, onDismiss }: { link: string
   );
 }
 
-export function MenuView({ currency = "ZMW", restaurantName, logoUrl, slug, restaurantId, googleReviewUrl, customerName, phone, categories, items, promotions, customerSegment, pass, optinLink = null }: Props) {
+export function MenuView({ currency = "ZMW", restaurantName, logoUrl, slug, restaurantId, googleReviewUrl, customerName, phone, categories, items, promotions, customerSegment, pass, optinLink = null, combos = [], seasonal = [] }: Props) {
   const [optinDismissed, setOptinDismissed] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [activeCategory, setActiveCategory] = useState<string>(categories[0]?.id ?? "all");
@@ -159,6 +164,15 @@ export function MenuView({ currency = "ZMW", restaurantName, logoUrl, slug, rest
     });
   }
 
+  function addComboToCart(c: LiveCombo) {
+    const key = `combo:${c.id}`;
+    setCart((prev) => {
+      const existing = prev.find((x) => x.itemId === key);
+      if (existing) return prev.map((x) => (x.itemId === key ? { ...x, qty: x.qty + 1 } : x));
+      return [...prev, { itemId: key, name: `${COMBO_EMOJI[c.kind] ?? "🍱"} ${c.name}`, price: c.price, qty: 1 }];
+    });
+  }
+
   function updateQty(itemId: string, delta: number) {
     setCart((prev) => {
       return prev
@@ -192,7 +206,9 @@ export function MenuView({ currency = "ZMW", restaurantName, logoUrl, slug, rest
           customer_name: customerName,
           phone,
           table_number: tableNumber.trim(),
-          items: cart.map((c) => ({ menu_item_id: c.itemId, qty: c.qty })),
+          items: cart.map((c) => c.itemId.startsWith("combo:")
+            ? { combo_id: c.itemId.slice(6), qty: c.qty }
+            : { menu_item_id: c.itemId, qty: c.qty }),
           notes: notes.trim() || undefined,
           promotion_id: appliedPromotionId,
         }),
@@ -467,6 +483,54 @@ export function MenuView({ currency = "ZMW", restaurantName, logoUrl, slug, rest
 
       {optinLink && !optinDismissed && (
         <WhatsAppOptinBanner link={optinLink} restaurantName={restaurantName} onDismiss={() => setOptinDismissed(true)} />
+      )}
+
+      {/* Holiday / seasonal banner */}
+      {seasonal.length > 0 && (
+        <div className="bg-gradient-to-r from-amber-500 to-orange-500 text-white px-4 py-3">
+          {seasonal.map((b) => (
+            <p key={b.id} className="text-sm font-semibold">
+              {b.emoji} {b.title}
+              {b.until && <span className="font-normal opacity-90"> · until {new Date(b.until).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>}
+            </p>
+          ))}
+          <p className="text-[11px] opacity-90">Discount already applied to the prices below.</p>
+        </div>
+      )}
+
+      {/* Combo deals & family packages */}
+      {combos.length > 0 && (
+        <div className="px-4 pt-4">
+          <h2 className="text-sm font-bold text-slate-800 mb-2">🍱 Combos &amp; family deals</h2>
+          <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 snap-x">
+            {combos.map((c) => {
+              const save = c.normalPrice - c.price;
+              const inCart = cart.find((x) => x.itemId === `combo:${c.id}`)?.qty ?? 0;
+              return (
+                <div key={c.id} className="snap-start shrink-0 w-64 bg-white rounded-2xl border border-orange-100 shadow-sm p-4 flex flex-col">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-xs text-slate-500">{COMBO_EMOJI[c.kind] ?? "🍱"} {c.serves ? `Serves ${c.serves}` : "Combo"}{c.timeLabel ? ` · ${c.timeLabel}` : ""}</p>
+                      <p className="font-bold text-slate-900 leading-tight">{c.name}</p>
+                    </div>
+                    {save > 0 && <span className="shrink-0 text-[11px] font-bold bg-emerald-100 text-emerald-700 rounded-full px-2 py-0.5">Save {currency} {save.toFixed(0)}</span>}
+                  </div>
+                  <p className="text-xs text-slate-500 mt-1.5 flex-1">{c.items.map((i) => `${i.quantity}× ${i.name}`).join(", ")}</p>
+                  {c.description && <p className="text-[11px] text-slate-400 mt-1">{c.description}</p>}
+                  <div className="flex items-center justify-between mt-3">
+                    <div>
+                      <span className="font-bold text-orange-600">{currency} {c.price.toFixed(2)}</span>
+                      {save > 0 && <span className="text-xs text-slate-400 line-through ml-1.5">{c.normalPrice.toFixed(2)}</span>}
+                    </div>
+                    <button onClick={() => addComboToCart(c)} className="bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold px-3 py-1.5 rounded-full flex items-center gap-1">
+                      <Plus className="w-3 h-3" /> {inCart ? `Add (${inCart})` : "Add"}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       )}
 
       {/* Category pills */}

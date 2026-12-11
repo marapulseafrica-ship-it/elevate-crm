@@ -9,12 +9,17 @@ import { Label } from "@/components/ui/label";
 import { Plus, X, Sparkles, Tag, ToggleLeft, ToggleRight, Trash2, Check, Search } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import type { MenuPromotion, MenuItem } from "@/types/database";
+import { upcomingOccasions, occasionEmoji } from "@/lib/occasions";
+
+const toLocalInput = (d: Date) => { const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 
 interface Props {
   currency?: string;
   restaurantId: string;
   initialPromotions: MenuPromotion[];
   initialMenuItems?: MenuItem[];
+  canSeasonal?: boolean;
+  country?: string | null;
 }
 
 const segmentLabel: Record<string, string> = {
@@ -30,14 +35,16 @@ interface PromoForm {
   discount_value: string;
   eligible_segment: string;
   expires_at: string;
+  starts_at: string;
+  occasion: string;
   applicable_items: string[];
 }
 
 const emptyForm = (): PromoForm => ({
-  title: "", discount_type: "percent", discount_value: "", eligible_segment: "all", expires_at: "", applicable_items: []
+  title: "", discount_type: "percent", discount_value: "", eligible_segment: "all", expires_at: "", starts_at: "", occasion: "", applicable_items: []
 });
 
-export function PromotionsTab({ currency = "ZMW", restaurantId, initialPromotions, initialMenuItems = [] }: Props) {
+export function PromotionsTab({ currency = "ZMW", restaurantId, initialPromotions, initialMenuItems = [], canSeasonal = false, country = "ZM" }: Props) {
   const supabase = createClient();
   const [promotions, setPromotions] = useState<MenuPromotion[]>(initialPromotions);
   const [menuItems, setMenuItems] = useState<MenuItem[]>(initialMenuItems);
@@ -95,17 +102,24 @@ export function PromotionsTab({ currency = "ZMW", restaurantId, initialPromotion
     if (isNaN(val) || val <= 0) { setError("Invalid discount value."); return; }
     setError(""); setSaving(true);
 
-    const { data } = await supabase.from("menu_promotions").insert({
+    const { data, error: insErr } = await supabase.from("menu_promotions").insert({
       restaurant_id: restaurantId,
       title: form.title.trim(),
       discount_type: form.discount_type,
       discount_value: val,
       eligible_segment: form.eligible_segment,
-      expires_at: form.expires_at || null,
-      is_active: false,
+      expires_at: form.expires_at ? new Date(form.expires_at).toISOString() : null,
+      starts_at: form.starts_at ? new Date(form.starts_at).toISOString() : null,
+      occasion: form.occasion || null,
+      is_active: !!form.occasion,   // seasonal promos switch on by themselves on their start date
       applicable_items: form.applicable_items,
     }).select().single();
 
+    if (insErr) {
+      setSaving(false);
+      setError(insErr.message.includes("SEASONAL_NEEDS_PRO") ? "Scheduled & holiday promotions are on the Pro and Premium plans." : insErr.message);
+      return;
+    }
     if (data) setPromotions((prev) => [data as MenuPromotion, ...prev]);
     setSaving(false);
     setShowForm(false);
@@ -179,7 +193,35 @@ export function PromotionsTab({ currency = "ZMW", restaurantId, initialPromotion
               <h3 className="font-bold">Add Promotion</h3>
               <button onClick={() => setShowForm(false)}><X className="w-5 h-5 text-slate-400" /></button>
             </div>
-            <div className="space-y-4">
+            <div className="space-y-4 max-h-[75vh] overflow-y-auto pr-1">
+              {/* Seasonal & holiday */}
+              <div className="rounded-lg border bg-amber-50/60 border-amber-200 p-3">
+                <p className="text-xs font-semibold text-amber-800 mb-2">🎉 Seasonal &amp; holiday promotion {canSeasonal ? "(optional)" : "— Pro & Premium"}</p>
+                {canSeasonal ? (
+                  <>
+                    <div className="flex flex-wrap gap-1.5">
+                      {upcomingOccasions(country, new Date(), 8).map((o) => {
+                        const selected = form.occasion === o.id;
+                        return (
+                          <button key={o.id + o.date.toISOString()} type="button"
+                            onClick={() => {
+                              if (selected) { setForm((f) => ({ ...f, occasion: "", starts_at: "", expires_at: "" })); return; }
+                              const start = new Date(o.date.getFullYear(), o.date.getMonth(), o.date.getDate(), 0, 0);
+                              const end = new Date(o.date.getFullYear(), o.date.getMonth(), o.date.getDate() + o.days, 0, 0);
+                              setForm((f) => ({ ...f, occasion: o.id, title: f.title || `${o.emoji} ${o.name} special`, starts_at: toLocalInput(start), expires_at: toLocalInput(end) }));
+                            }}
+                            className={`text-xs px-2.5 py-1 rounded-full border ${selected ? "bg-amber-500 border-amber-500 text-white" : "bg-white text-slate-700"}`}>
+                            {o.emoji} {o.name} · {o.date.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="text-[11px] text-amber-700 mt-2">Pick an occasion to fill in the dates, or set your own start date below. It turns on and off by itself and shows a banner on the menu.</p>
+                  </>
+                ) : (
+                  <p className="text-[11px] text-amber-700">Schedule offers for Christmas, Independence Day, Valentine&apos;s and more — they switch on by themselves and show a holiday banner on your menu. <a href="/billing" className="underline font-semibold">Upgrade to Pro</a></p>
+                )}
+              </div>
               <div>
                 <Label className="text-sm">Title *</Label>
                 <Input value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} placeholder="e.g. 20% off pizza" className="mt-1" />
@@ -249,9 +291,17 @@ export function PromotionsTab({ currency = "ZMW", restaurantId, initialPromotion
                   </div>
                 </div>
               </div>
-              <div>
-                <Label className="text-sm">Expires (optional)</Label>
-                <Input type="datetime-local" value={form.expires_at} onChange={(e) => setForm((f) => ({ ...f, expires_at: e.target.value }))} className="mt-1" />
+              <div className={`grid gap-3 ${canSeasonal ? "grid-cols-2" : "grid-cols-1"}`}>
+                {canSeasonal && (
+                  <div>
+                    <Label className="text-sm">Starts (optional)</Label>
+                    <Input type="datetime-local" value={form.starts_at} onChange={(e) => setForm((f) => ({ ...f, starts_at: e.target.value }))} className="mt-1" />
+                  </div>
+                )}
+                <div>
+                  <Label className="text-sm">Ends (optional)</Label>
+                  <Input type="datetime-local" value={form.expires_at} onChange={(e) => setForm((f) => ({ ...f, expires_at: e.target.value }))} className="mt-1" />
+                </div>
               </div>
               {error && <p className="text-red-600 text-sm">{error}</p>}
               <div className="flex gap-3 pt-2">
@@ -343,6 +393,10 @@ function PromoCard({ currency = "ZMW", promo, onToggle, onDelete, onUpdateDiscou
                 </button>
               )}
               <span className="text-xs text-slate-500">· {segmentLabel[promo.eligible_segment] ?? promo.eligible_segment}</span>
+              {(promo as any).occasion && <span className="text-xs bg-amber-50 text-amber-700 rounded px-1.5">{occasionEmoji((promo as any).occasion)} seasonal</span>}
+              {(promo as any).starts_at && new Date((promo as any).starts_at) > new Date() && (
+                <span className="text-xs text-blue-600">· starts {formatDistanceToNow(new Date((promo as any).starts_at), { addSuffix: true })}</span>
+              )}
               {promo.expires_at && (
                 <span className="text-xs text-slate-400">· expires {formatDistanceToNow(new Date(promo.expires_at), { addSuffix: true })}</span>
               )}

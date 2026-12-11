@@ -1,0 +1,1 @@
+-- Applied via migration combos_and_seasonal_promos: menu_combos(+items), order_items.combo_id, plan_combo_limit, enforce_combo_rules, menu_promotions.starts_at/occasion, enforce_seasonal_promo, campaign type 'seasonal'.

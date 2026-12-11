@@ -5,6 +5,8 @@ import { getOrCreateOptin } from "@/lib/optin";
 import { createClient } from "@supabase/supabase-js";
 import { MenuView } from "@/components/checkin/menu-view";
 import type { MenuCategory, MenuItem, MenuPromotion } from "@/types/database";
+import { getLiveCombos } from "@/lib/combos";
+import { occasionEmoji } from "@/lib/occasions";
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -19,7 +21,7 @@ interface Props {
 export default async function MenuPage({ params, searchParams }: Props) {
   const { data: restaurant } = await supabaseAdmin
     .from("restaurants")
-    .select("id, name, logo_url, is_active, google_review_url, country, whatsapp_phone_number_id, whatsapp_access_token, whatsapp_app_secret")
+    .select("id, name, logo_url, is_active, google_review_url, country, timezone, whatsapp_phone_number_id, whatsapp_access_token, whatsapp_app_secret")
     .eq("slug", params.slug)
     .single();
 
@@ -76,13 +78,23 @@ export default async function MenuPage({ params, searchParams }: Props) {
   const now = new Date().toISOString();
   const activePromos = (promotions ?? []).filter((p: MenuPromotion) => {
     if (p.expires_at && p.expires_at <= now) return false;
+    if ((p as any).starts_at && (p as any).starts_at > now) return false;   // scheduled / seasonal: not started yet
     if ((p as any).campaign_id) return receivedCampaigns.has((p as any).campaign_id);
     const seg = (p as any).eligible_segment;
     return !seg || seg === "all" || seg === customerSegment;
   });
 
+  const tz = restaurant.timezone || (restaurant.country === "UG" ? "Africa/Kampala" : "Africa/Lusaka");
+  const combos = await getLiveCombos(supabaseAdmin, restaurant.id, tz);
+  // Holiday / seasonal offers get a banner at the top of the menu
+  const seasonal = activePromos
+    .filter((p: any) => p.occasion)
+    .map((p: any) => ({ id: p.id, title: p.title as string, emoji: occasionEmoji(p.occasion), until: p.expires_at as string | null }));
+
   return (
     <MenuView
+      combos={combos}
+      seasonal={seasonal}
       currency={currencyFor(restaurant.country)}
       restaurantName={restaurant.name}
       logoUrl={restaurant.logo_url}
