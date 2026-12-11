@@ -161,6 +161,7 @@ export default async function CampaignsPage() {
           currency={currencyFor(restaurant.country)}
           reach={reach as any}
           emailEnabled={emailReady(restaurant as any)}
+          tier={superAdmin ? "premium" : tier}
         />
 
         {/* Campaign History */}

@@ -10,7 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/client";
-import { Users, Heart, UserPlus, Flame, Send, Star, Clock, Calendar, CheckCircle2, AlertCircle } from "lucide-react";
+import { Users, Heart, UserPlus, Flame, Send, Star, Clock, Calendar, CheckCircle2, AlertCircle, Lock, Repeat, Moon, Cake, Share2, Megaphone, Gift, Hand } from "lucide-react";
+import { CAMPAIGN_AUDIENCES, CAMPAIGN_TYPES, audienceAllowed, typeAllowed, planLabel } from "@/lib/campaign-options";
 import type { MessageTemplate, AudienceSegment, CampaignType } from "@/types/database";
 
 interface Props {
@@ -23,22 +24,23 @@ interface Props {
   currency?: string;
   reach?: { whatsapp: Record<string, number>; email: Record<string, number> } | null;
   emailEnabled?: boolean;
+  tier?: string;
 }
 
 type Channel = "whatsapp" | "email" | "both";
 
-const audiences = [
-  { id: "all" as AudienceSegment,        label: "All Customers",    icon: Users,    color: "bg-blue-100 text-blue-700" },
-  { id: "loyal" as AudienceSegment,      label: "Loyal Customers",  icon: Heart,    color: "bg-emerald-100 text-emerald-700" },
-  { id: "new" as AudienceSegment,        label: "New Customers",    icon: UserPlus, color: "bg-blue-100 text-blue-700" },
-  { id: "inactive_30d" as AudienceSegment, label: "Inactive (30d+)", icon: Users,   color: "bg-orange-100 text-orange-700" },
-];
-
-const campaignTypes = [
-  { id: "win_back" as CampaignType,       label: "Win Back Customers",      icon: Flame },
-  { id: "promotion" as CampaignType,      label: "Send Promotion",          icon: Send },
-  { id: "loyalty_reward" as CampaignType, label: "Reward Loyal Customers",  icon: Star },
-];
+const AUD_ICON: Record<string, any> = {
+  all: Users, inactive_30d: Moon, loyal: Heart, new: UserPlus, returning: Repeat,
+  inactive_60d: Moon, inactive_90d: Moon, birthday_this_month: Cake, referrers: Share2,
+};
+const AUD_COLOR: Record<string, string> = {
+  all: "bg-blue-100 text-blue-700", inactive_30d: "bg-orange-100 text-orange-700", loyal: "bg-emerald-100 text-emerald-700",
+  new: "bg-sky-100 text-sky-700", returning: "bg-indigo-100 text-indigo-700", inactive_60d: "bg-orange-100 text-orange-700",
+  inactive_90d: "bg-red-100 text-red-700", birthday_this_month: "bg-pink-100 text-pink-700", referrers: "bg-purple-100 text-purple-700",
+};
+const TYPE_ICON: Record<string, any> = {
+  win_back: Flame, promotion: Send, general: Megaphone, loyalty_reward: Star, welcome: Hand, referral: Share2, birthday: Gift,
+};
 
 function localDatetimeToISO(local: string): string {
   if (!local) return "";
@@ -56,7 +58,7 @@ function minDatetime(): string {
   return new Date(Date.now() + 60_000).toISOString().slice(0, 16);
 }
 
-export function CampaignBuilder({ restaurantId, restaurantName, templates, segmentCounts, campaignLimitReached = false, menuItems = [], currency = "ZMW", reach = null, emailEnabled = false }: Props) {
+export function CampaignBuilder({ restaurantId, restaurantName, templates, segmentCounts, campaignLimitReached = false, menuItems = [], currency = "ZMW", reach = null, emailEnabled = false, tier = "basic" }: Props) {
   const router = useRouter();
   const [selectedAudience, setSelectedAudience] = useState<AudienceSegment>("all");
   const [selectedType, setSelectedType]         = useState<CampaignType>("promotion");
@@ -272,26 +274,32 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
             <span className="w-5 h-5 rounded-full bg-primary text-white text-xs flex items-center justify-center font-medium">1</span>
             <span className="font-medium">Select Audience</span>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            {audiences.map((aud) => {
-              const Icon = aud.icon;
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+            {CAMPAIGN_AUDIENCES.map((aud) => {
+              const Icon = AUD_ICON[aud.id] ?? Users;
+              const allowed = audienceAllowed(tier, aud.id);
               const count = reachFor(aud.id, channel);
               const isSelected = selectedAudience === aud.id;
               return (
                 <button
                   key={aud.id}
-                  onClick={() => setSelectedAudience(aud.id)}
+                  type="button"
+                  title={allowed ? aud.hint : `Available on ${planLabel(aud.minPlan)} — upgrade in Billing`}
+                  onClick={() => allowed ? setSelectedAudience(aud.id as AudienceSegment) : showToast("error", `"${aud.label}" is available on the ${planLabel(aud.minPlan)} plan. Upgrade in Billing.`)}
                   className={`relative p-3 rounded-lg border-2 text-left transition-all ${
                     isSelected ? "border-primary bg-primary/5" : "border-slate-200 hover:border-slate-300"
-                  }`}
+                  } ${allowed ? "" : "opacity-55"}`}
                 >
                   <div className="absolute top-2 right-2">
-                    <Badge variant="outline" className="text-xs">{count}</Badge>
+                    {allowed
+                      ? <Badge variant="outline" className="text-xs">{count}</Badge>
+                      : <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-slate-500 bg-slate-100 rounded px-1.5 py-0.5"><Lock className="w-2.5 h-2.5" />{planLabel(aud.minPlan)}</span>}
                   </div>
-                  <div className={`w-8 h-8 rounded-lg ${aud.color} flex items-center justify-center mb-2`}>
+                  <div className={`w-8 h-8 rounded-lg ${AUD_COLOR[aud.id] ?? "bg-slate-100 text-slate-600"} flex items-center justify-center mb-2`}>
                     <Icon className="w-4 h-4" />
                   </div>
                   <div className="text-sm font-medium">{aud.label}</div>
+                  <div className="text-[11px] text-slate-400 leading-tight">{aud.hint}</div>
                 </button>
               );
             })}
@@ -304,20 +312,26 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
             <span className="w-5 h-5 rounded-full bg-primary text-white text-xs flex items-center justify-center font-medium">2</span>
             <span className="font-medium">Choose Campaign Type</span>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {campaignTypes.map((type) => {
-              const Icon = type.icon;
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+            {CAMPAIGN_TYPES.map((type) => {
+              const Icon = TYPE_ICON[type.id] ?? Send;
+              const allowed = typeAllowed(tier, type.id);
               const isSelected = selectedType === type.id;
               return (
                 <button
                   key={type.id}
-                  onClick={() => { setSelectedType(type.id); setSelectedTemplateId(""); setMessageBody(""); }}
+                  type="button"
+                  onClick={() => {
+                    if (!allowed) { showToast("error", `"${type.label}" is available on the ${planLabel(type.minPlan)} plan. Upgrade in Billing.`); return; }
+                    setSelectedType(type.id as CampaignType); setSelectedTemplateId(""); setMessageBody(type.suggestion);
+                  }}
                   className={`p-3 rounded-lg border-2 flex items-center gap-2 transition-all ${
                     isSelected ? "border-primary bg-primary/5" : "border-slate-200 hover:border-slate-300"
-                  }`}
+                  } ${allowed ? "" : "opacity-55"}`}
                 >
-                  <Icon className="w-4 h-4 text-orange-500" />
-                  <span className="text-sm font-medium">{type.label}</span>
+                  <Icon className="w-4 h-4 text-orange-500 shrink-0" />
+                  <span className="text-sm font-medium text-left flex-1">{type.label}</span>
+                  {!allowed && <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-slate-500 bg-slate-100 rounded px-1.5 py-0.5"><Lock className="w-2.5 h-2.5" />{planLabel(type.minPlan)}</span>}
                 </button>
               );
             })}

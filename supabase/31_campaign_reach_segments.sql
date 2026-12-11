@@ -1,0 +1,1 @@
+-- Applied via migration campaign_reach_all_segments: reach counts for all 9 customer groups.

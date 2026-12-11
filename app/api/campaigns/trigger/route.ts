@@ -4,6 +4,9 @@ import { inngest } from "@/inngest/client";
 import { getCurrentRestaurant } from "@/lib/queries/restaurant";
 import { isSubscriptionExpired } from "@/lib/subscription";
 import { emailReady } from "@/lib/restaurant-email";
+import { audienceAllowed, typeAllowed } from "@/lib/campaign-options";
+import { isSuperAdmin } from "@/lib/plans";
+import { createClient as createServerClient } from "@/lib/supabase/server";
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -40,6 +43,18 @@ export async function POST(req: NextRequest) {
 
   if (isSubscriptionExpired(restaurant)) {
     return NextResponse.json({ error: "Your subscription has expired. Renew in Billing to send campaigns." }, { status: 402 });
+  }
+
+  // Targeted groups and extra campaign types depend on the plan
+  const { data: { user } } = await createServerClient().auth.getUser();
+  if (!isSuperAdmin(user?.email)) {
+    const tier = restaurant.subscription_tier ?? "basic";
+    if (!audienceAllowed(tier, campaign.audience_segment)) {
+      return NextResponse.json({ error: "Sending to this customer group needs a higher plan. Upgrade in Billing." }, { status: 403 });
+    }
+    if (!typeAllowed(tier, campaign.campaign_type)) {
+      return NextResponse.json({ error: "This campaign type needs a higher plan. Upgrade in Billing." }, { status: 403 });
+    }
   }
 
   if (campaign.channel && campaign.channel !== "whatsapp" && !emailReady(restaurant as any)) {
