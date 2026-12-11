@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { getCurrentRestaurant } from "@/lib/queries/restaurant";
 import { getCustomers, getSegmentCounts } from "@/lib/queries/customers";
 import { createClient } from "@/lib/supabase/server";
-import { getPlanLimits, isSuperAdmin, type PlanTier, normaliseTier } from "@/lib/plans";
+import { getPlanLimits, isSuperAdmin, type PlanTier, normaliseTier, contactAgencyLink } from "@/lib/plans";
 import { formatRelativeTime, formatNumber } from "@/lib/utils";
 import { Send, AlertCircle, Heart, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
@@ -95,7 +95,12 @@ export default async function CustomersPage({ searchParams }: PageProps) {
               {customerLimitReached
                 ? `You've reached your ${formatNumber(planLimits.customers)}-customer limit. `
                 : `${formatNumber(counts.all)} / ${formatNumber(planLimits.customers)} customers. `}
-              {customerLimitReached && <Link href="/billing" className="font-semibold underline">Upgrade to add more</Link>}
+              {customerLimitReached && (
+                <>
+                  {tier !== "premium" && <a href="/billing" className="font-semibold underline mr-2">Upgrade</a>}
+                  <a href={contactAgencyLink("customers")} target="_blank" rel="noreferrer" className="font-semibold underline">Need more? Contact ElevateAI</a>
+                </>
+              )}
             </span>
           </div>
         )}

@@ -18,6 +18,12 @@ export interface PlanConfig extends PlanLimits {
 
 export const TRIAL_MONTHS = 1;
 
+// Restaurants that need more than their plan allows contact the agency
+export const AGENCY_WHATSAPP = "260966468562";
+export function contactAgencyLink(what: string) {
+  return `https://wa.me/${AGENCY_WHATSAPP}?text=${encodeURIComponent(`Hi ElevateAI, I'd like more ${what} on my plan.`)}`;
+}
+
 // Optional one-time service: ElevateAI connects the restaurant's WhatsApp + Resend for them
 export const SETUP_FEE_USD: Record<string, number> = { UG: 25, ZM: 50 };
 export function setupFeeUsd(country?: string | null) {
@@ -31,13 +37,13 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
     price: "$20",
     priceNote: "per month",
     color: "emerald",
-    customers: 1000,
-    campaigns: 5,
+    customers: 250,
+    campaigns: 2,
     menuItems: 10,
     features: [
       "1 month free",
-      "Up to 1,000 customers",
-      "5 campaigns per month",
+      "Up to 250 customers",
+      "2 campaigns per month",
       "QR menu ordering — up to 10 dishes",
       "QR check-in & WhatsApp opt-in",
       "WhatsApp & email campaigns",
@@ -61,13 +67,13 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
     price: "$40",
     priceNote: "per month",
     color: "orange",
-    customers: 3000,
-    campaigns: 15,
+    customers: 500,
+    campaigns: 4,
     menuItems: 20,
     features: [
       "1 month free",
-      "Up to 3,000 customers",
-      "15 campaigns per month",
+      "Up to 500 customers",
+      "4 campaigns per month",
       "QR menu ordering — up to 20 dishes",
       "Everything in Basic",
       "Menu promotions for customer groups",
@@ -87,16 +93,17 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
     price: "$80",
     priceNote: "per month",
     color: "purple",
-    customers: 10000,
-    campaigns: 40,
+    customers: 1000,
+    campaigns: 6,
     menuItems: 40,
     features: [
       "1 month free",
-      "Up to 10,000 customers",
-      "40 campaigns per month",
+      "Up to 1,000 customers",
+      "6 campaigns per month",
       "QR menu ordering — up to 40 dishes",
       "Everything in Pro",
       "Priority support (WhatsApp, same day)",
+      "Need more? Contact ElevateAI for a custom plan",
     ],
     notIncluded: [],
   },

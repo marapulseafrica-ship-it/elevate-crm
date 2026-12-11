@@ -1,0 +1,1 @@
+-- Applied via migration plan_limits_v3: customers 250/500/1000, campaigns 2/4/6 per month.

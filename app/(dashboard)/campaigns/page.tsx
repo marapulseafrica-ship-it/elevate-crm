@@ -7,7 +7,7 @@ import { getCurrentRestaurant } from "@/lib/queries/restaurant";
 import { getCampaigns, getMessageTemplates, getCampaignStats, getCampaignAttributionStats } from "@/lib/queries/campaigns";
 import { getSegmentCounts } from "@/lib/queries/customers";
 import { createClient } from "@/lib/supabase/server";
-import { canAccess, isSuperAdmin, getPlanLimits, type PlanTier, normaliseTier } from "@/lib/plans";
+import { canAccess, isSuperAdmin, getPlanLimits, type PlanTier, normaliseTier, contactAgencyLink } from "@/lib/plans";
 import { Send, MessageSquare, TrendingUp, Activity } from "lucide-react";
 import { format, isPast, differenceInDays } from "date-fns";
 import { formatNumber } from "@/lib/utils";
@@ -140,7 +140,12 @@ export default async function CampaignsPage() {
               {campaignLimitReached
                 ? `You've used all ${planLimits.campaigns} campaigns for this month. `
                 : `${campaignsThisMonth} / ${planLimits.campaigns} campaigns used this month. `}
-              {campaignLimitReached && <a href="/billing" className="font-semibold underline">Upgrade to send more</a>}
+              {campaignLimitReached && (
+                <>
+                  {tier !== "premium" && <a href="/billing" className="font-semibold underline mr-2">Upgrade</a>}
+                  <a href={contactAgencyLink("campaigns")} target="_blank" rel="noreferrer" className="font-semibold underline">Need more? Contact ElevateAI</a>
+                </>
+              )}
             </span>
           </div>
         )}
