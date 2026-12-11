@@ -1,0 +1,1 @@
+-- Applied via migration customer_limit_soft: check-ins never blocked; campaign_eligible_customers(); audience/reach limited to first N customers; one-time owner alert.

@@ -42,10 +42,10 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
     menuItems: 10,
     features: [
       "1 month free",
-      "Up to 250 customers",
+      "Campaigns to up to 250 customers",
       "2 campaigns per month",
       "QR menu ordering — up to 10 dishes",
-      "QR check-in & WhatsApp opt-in",
+      "Unlimited guest check-ins & WhatsApp opt-in",
       "WhatsApp & email campaigns",
       "Campaign offers linked to dishes",
       "Google review prompt after ordering",
@@ -72,7 +72,7 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
     menuItems: 20,
     features: [
       "1 month free",
-      "Up to 500 customers",
+      "Campaigns to up to 500 customers",
       "4 campaigns per month",
       "QR menu ordering — up to 20 dishes",
       "Everything in Basic",
@@ -98,7 +98,7 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
     menuItems: 40,
     features: [
       "1 month free",
-      "Up to 1,000 customers",
+      "Campaigns to up to 1,000 customers",
       "6 campaigns per month",
       "QR menu ordering — up to 40 dishes",
       "Everything in Pro",

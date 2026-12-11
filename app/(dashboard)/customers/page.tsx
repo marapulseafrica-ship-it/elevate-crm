@@ -77,7 +77,6 @@ export default async function CustomersPage({ searchParams }: PageProps) {
           <div className="flex-1" />
           <AddCustomerButton
             phoneExample={(restaurant.country ?? "ZM").toUpperCase() === "UG" ? "0772 123 456" : "0971 234 567"}
-            disabled={customerLimitReached}
           />
           <Link href="/campaigns?new=true">
             <Button>
@@ -93,8 +92,8 @@ export default async function CustomersPage({ searchParams }: PageProps) {
             <Users className="w-4 h-4 flex-shrink-0" />
             <span>
               {customerLimitReached
-                ? `You've reached your ${formatNumber(planLimits.customers)}-customer limit. `
-                : `${formatNumber(counts.all)} / ${formatNumber(planLimits.customers)} customers. `}
+                ? `You have ${formatNumber(counts.all)} customers. Guests can still check in and order, but only your first ${formatNumber(planLimits.customers)} receive campaigns. `
+                : `${formatNumber(counts.all)} / ${formatNumber(planLimits.customers)} customers included in campaigns on your plan. `}
               {customerLimitReached && (
                 <>
                   {tier !== "premium" && <a href="/billing" className="font-semibold underline mr-2">Upgrade</a>}
