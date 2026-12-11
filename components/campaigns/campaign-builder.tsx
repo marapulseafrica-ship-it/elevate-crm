@@ -2,7 +2,7 @@
 
 import { friendlyDbError } from "@/lib/subscription";
 import { CampaignOffer, EMPTY_OFFER, offerIsValid, type CampaignOfferValue, type OfferMenuItem } from "@/components/campaigns/campaign-offer";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -80,6 +80,16 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
   const [toast, setToast]     = useState<{ type: "success" | "error"; msg: string } | null>(null);
 
   const filteredTemplates = templates.filter((t) => t.category === selectedType);
+
+  // Opened from the 2-week summary email ("Send a win-back offer")
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("preset") !== "winback") return;
+    setSelectedAudience("inactive_30d");
+    setSelectedType("win_back");
+    setCampaignName("Win-back offer");
+    setMessageBody("We've missed you! Come back this week and enjoy 15% off your meal. We'd love to see you again.");
+    setOffer((o) => ({ ...o, enabled: true, type: "percent", value: "15", wholeMenu: true } as any));
+  }, []);
 
   const handleTemplateChange = (templateId: string) => {
     setSelectedTemplateId(templateId);

@@ -1,0 +1,1 @@
+-- Applied via migration promo_net_gain: restaurants.whatsapp_msg_cost, get_promo_net(restaurant, promotion).
