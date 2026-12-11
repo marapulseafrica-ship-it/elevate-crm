@@ -218,18 +218,23 @@ function OrderCard({ order: o, currency, onDone, me }: { order: StaffOrder; curr
           {o.status === "pending" && <button disabled={busy} onClick={() => act("confirm")} className="flex-1 bg-blue-600 text-white text-sm font-semibold rounded-lg py-2.5 disabled:opacity-50">Confirm</button>}
           <button disabled={busy} onClick={() => setMode("pay")} className="flex-1 bg-green-600 text-white text-sm font-semibold rounded-lg py-2.5 disabled:opacity-50">Paid &amp; done</button>
           <button disabled={busy} onClick={() => setMode("cancel")} className="px-3 border border-red-200 text-red-600 text-sm font-semibold rounded-lg">Cancel</button>
-          {me.isManager && o.status === "confirmed" && (
-            <button disabled={busy} onClick={() => setMode("reassign")} className="px-3 border text-slate-600 text-sm font-semibold rounded-lg">Hand over</button>
+          {me.isManager && (
+            <button disabled={busy} onClick={() => setMode("reassign")} className="w-full mt-1 border border-blue-200 bg-blue-50 text-blue-700 text-sm font-semibold rounded-lg py-2">
+              👤 {o.status === "pending" ? "Assign to…" : "Hand over to…"}
+            </button>
           )}
         </div>
       )}
       {mode === "reassign" && (
         <div className="mt-3">
-          <p className="text-xs font-semibold text-slate-600 mb-1.5">Who should serve this table now?</p>
+          <p className="text-xs font-semibold text-slate-600 mb-1.5">{o.status === "pending" ? "Who should serve this table?" : "Who should serve this table now?"}</p>
           <div className="flex flex-wrap gap-2">
             {me.team.filter((t) => t.id !== o.servedById).map((t) => (
-              <button key={t.id} disabled={busy} onClick={() => act("reassign", { target: t.id })} className="text-xs border rounded-lg px-3 py-2 disabled:opacity-50">{t.name}</button>
+              <button key={t.id} disabled={busy} onClick={() => act("reassign", { target: t.id })} className="text-sm border border-blue-200 rounded-lg px-4 py-2 disabled:opacity-50">
+                {t.name}{t.id === me.id ? " (me)" : ""}
+              </button>
             ))}
+            {me.team.filter((t) => t.id !== o.servedById).length === 0 && <p className="text-xs text-slate-500">No other active staff to assign to.</p>}
           </div>
           <button onClick={() => setMode(null)} className="mt-2 text-xs text-slate-500">Back</button>
         </div>

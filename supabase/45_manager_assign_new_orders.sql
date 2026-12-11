@@ -1,0 +1,3 @@
+-- 45: Managers can assign a NEW order straight to a staff member (it becomes confirmed and theirs),
+-- as well as hand over a table already in progress. Events: 'assigned' / 'handed over' with note 'To <name>'.
+-- (Full body of staff_order_action(uuid, uuid, text, text, text, uuid) applied via MCP.)
