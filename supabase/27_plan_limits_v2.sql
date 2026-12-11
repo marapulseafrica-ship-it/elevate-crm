@@ -1,0 +1,1 @@
+-- Applied via migration plan_limits_v2_no_agent_bonus: dishes 10/20/40, customers 1000/3000/10000, campaigns 5/15/40; agent bonus removed from summaries.
