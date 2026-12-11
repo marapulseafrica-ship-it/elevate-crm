@@ -1,3 +1,4 @@
+import { availableReward, claimReward, releaseReward, type ReferralReward } from "@/lib/referrals";
 import { currencyFor } from "@/lib/countries";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
@@ -42,7 +43,7 @@ export async function POST(req: NextRequest) {
   // Resolve restaurant by slug
   const { data: restaurant } = await supabaseAdmin
     .from("restaurants")
-    .select("id, name, email, notification_preferences, country, timezone")
+    .select("id, name, email, notification_preferences, country, timezone, subscription_tier, referral_enabled, referral_friend_percent, referral_referrer_percent")
     .eq("slug", slug)
     .eq("is_active", true)
     .single();
@@ -100,8 +101,19 @@ export async function POST(req: NextRequest) {
     nowIso, clock: restaurantClock(tzForPromos), segment: customer.segment ?? "new", receivedCampaigns,
     usedPromoIds: new Set((usedPromos ?? []).map((u: any) => u.promotion_id as string)),
   }));
+  // Referral reward (friend's welcome gift or referrer's thank-you). Reserved now so two
+  // orders at the same moment can't both use it; released again if it ends up saving nothing.
+  let referral: ReferralReward | null = await availableReward(supabaseAdmin, restaurant, customer.id);
+  if (referral && !(await claimReward(supabaseAdmin, referral, null))) referral = null;
+  let referralSavings = 0;
+
   const bestPrice = (price: number, itemId: string): { price: number; promoId: string | null } => {
     let out = { price, promoId: null as string | null };
+    // Offers never stack: the referral reward is just one more candidate for the best single price
+    if (referral) {
+      const r = Math.round(price * (1 - referral.percent / 100) * 100) / 100;
+      if (r < out.price) out = { price: r, promoId: "referral" };
+    }
     for (const p of usablePromos as any[]) {
       const items: string[] = p.applicable_items ?? [];
       if (items.length > 0 && !items.includes(itemId)) continue;
@@ -171,7 +183,8 @@ export async function POST(req: NextRequest) {
     const qty = Math.max(1, Math.floor(input.qty));
     // Best offer this customer is entitled to for this dish
     const { price: unitPrice, promoId } = bestPrice(Number(menuItem.price), menuItem.id);
-    if (promoId) savingsByPromo.set(promoId, (savingsByPromo.get(promoId) ?? 0) + (Number(menuItem.price) - unitPrice) * qty);
+    if (promoId === "referral") referralSavings += (Number(menuItem.price) - unitPrice) * qty;
+    else if (promoId) savingsByPromo.set(promoId, (savingsByPromo.get(promoId) ?? 0) + (Number(menuItem.price) - unitPrice) * qty);
     const subtotal = unitPrice * qty;
     totalAmount += subtotal;
     lineItems.push({
@@ -184,6 +197,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (lineItems.length === 0) {
+    if (referral) await releaseReward(supabaseAdmin, referral);
     return NextResponse.json({ success: false, error: "All selected items are unavailable" }, { status: 400 });
   }
 
@@ -208,7 +222,18 @@ export async function POST(req: NextRequest) {
     .single();
 
   if (orderErr || !order) {
+    if (referral) await releaseReward(supabaseAdmin, referral);
     return NextResponse.json({ success: false, error: "Could not save order" }, { status: 500 });
+  }
+
+  // Keep the referral reward only if it actually lowered a price on this order
+  if (referral) {
+    if (referralSavings > 0) {
+      const orderCol = referral.kind === "friend" ? "friend_reward_order_id" : "referrer_reward_order_id";
+      await supabaseAdmin.from("customer_referrals").update({ [orderCol]: order.id }).eq("id", referral.referralId);
+    } else {
+      await releaseReward(supabaseAdmin, referral);
+    }
   }
 
   // Insert order items

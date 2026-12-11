@@ -61,6 +61,7 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
       "Holiday & seasonal promotions",
       "Campaigns to loyal or returning customers",
       "Reward & Bring-a-friend campaigns",
+      "Customer referrals: invite links with your own rewards",
       "Revenue analytics",
       "AI food insights",
       "Best time to send",
@@ -84,6 +85,7 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
       "Everything in Basic",
       "Target loyal & returning customers",
       "More campaign types: Reward loyal, Bring a friend, Holiday",
+      "Customer referrals: invite links with your own rewards",
       "Up to 10 live combos + lunch combos (set days & hours)",
       "Holiday & seasonal promotions with menu banner & holiday calendar",
       "Revenue analytics (campaign vs walk-in)",
@@ -144,6 +146,7 @@ const FEATURE_TIER_MAP: Record<string, PlanTier> = {
   ai_timing:        "pro",
   promo_roi:        "pro",
   biweekly_summary: "pro",
+  referrals:        "pro",     // customer invite links, friend & referrer rewards
 };
 
 // Old "starter" restaurants are treated as Basic

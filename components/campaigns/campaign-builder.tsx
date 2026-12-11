@@ -118,7 +118,7 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
     }
   };
 
-  const previewMessage = `Hi John, thank you for being a valued guest at ${restaurantName}. We have something special for you: ${messageBody.trim()} We look forward to welcoming you back soon. Reply STOP to stop receiving these messages.`;
+  const previewMessage = `Hi John, thank you for being a valued guest at ${restaurantName}. We have something special for you: ${messageBody.trim().replace(/\{\{referral_link\}\}/g, "https://…/c/your-restaurant?ref=JOHN42")} We look forward to welcoming you back soon. Reply STOP to stop receiving these messages.`;
 
   // Upgrade nudges: the words describe a feature this plan doesn't have
   const lower = messageBody.toLowerCase();

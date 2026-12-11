@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { referralsOn, referralLink } from "@/lib/referrals";
 import { inngest } from "../client";
 import { sendEmail } from "@/lib/email";
 import { campaignCompletedEmail } from "@/lib/email-templates";
@@ -32,6 +33,9 @@ interface Restaurant {
   email_from_name?: string | null;
   email_from_address?: string | null;
   email_reply_to?: string | null;
+  slug?: string;
+  subscription_tier?: string | null;
+  referral_enabled?: boolean | null;
 }
 
 // Email campaign batch: up to 100 per Resend request, through the restaurant's own Resend account
@@ -47,10 +51,12 @@ async function sendEmailCampaignBatch(
   const rows: any[] = [];
   const done = await alreadyLogged(campaignId, "email", customers.map((c) => c.id));
   customers = customers.filter((c) => !done.has(c.id));
+  const links = await referralLinks(restaurant, campaign, customers.map((c) => c.id));
   for (let i = 0; i < customers.length; i += 100) {
     const chunk = customers.slice(i, i + 100);
     const emails = chunk.map((c) => {
       const body = String(campaign.message_body)
+        .replace(/\{\{referral_link\}\}/g, links.get(c.id) ?? "")
         .replace(/\{\{customer_name\}\}/g, c.name)
         .replace(/\{\{restaurant_name\}\}/g, restaurant.name);
       const unsub = unsubscribeUrl(c.id);
@@ -93,6 +99,19 @@ async function alreadyLogged(campaignId: string, channel: "whatsapp" | "email", 
   q = channel === "email" ? q.eq("channel", "email") : q.or("channel.is.null,channel.eq.whatsapp");
   const { data } = await q;
   return new Set((data ?? []).map((r: any) => r.customer_id));
+}
+
+
+// "{{referral_link}}" in a message becomes each customer's own invite link (Pro/Premium).
+// Without referrals on, the placeholder is simply removed.
+async function referralLinks(restaurant: Restaurant, campaign: any, ids: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (!String(campaign.message_body ?? "").includes("{{referral_link}}") || !referralsOn(restaurant as any) || !restaurant.slug) return out;
+  for (const id of ids) {
+    const { data: code } = await supabaseAdmin.rpc("ensure_referral_code", { p_customer_id: id });
+    if (code) out.set(id, referralLink(restaurant.slug, code as string));
+  }
+  return out;
 }
 
 async function sendWhatsAppMessage(
@@ -150,6 +169,7 @@ async function sendBatch(
   const now = new Date().toISOString();
   const done = await alreadyLogged(campaignId, "whatsapp", customers.map((c) => c.id));
   const todo = customers.filter((c) => !done.has(c.id));
+  const links = await referralLinks(restaurant, campaign, todo.map((c) => c.id));
   const results: any[] = [];
 
   // 20 at a time keeps well inside Meta's per-second limit
@@ -157,6 +177,7 @@ async function sendBatch(
   const part = await Promise.all(
     todo.slice(i, i + 20).map(async (customer) => {
       const renderedBody = campaign.message_body
+        .replace(/\{\{referral_link\}\}/g, links.get(customer.id) ?? "")
         .replace(/\{\{customer_name\}\}/g, customer.name)
         .replace(/\{\{restaurant_name\}\}/g, restaurant.name);
 
@@ -230,7 +251,7 @@ export const sendCampaign = inngest.createFunction(
     const restaurant = await step.run("get-restaurant", async () => {
       const { data } = await supabaseAdmin
         .from("restaurants")
-        .select("id,name,email,logo_url,country,whatsapp_phone_number_id,whatsapp_access_token,whatsapp_template_name,notification_preferences,resend_api_key,email_from_name,email_from_address,email_reply_to")
+        .select("id,name,slug,subscription_tier,referral_enabled,email,logo_url,country,whatsapp_phone_number_id,whatsapp_access_token,whatsapp_template_name,notification_preferences,resend_api_key,email_from_name,email_from_address,email_reply_to")
         .eq("id", campaign.restaurant_id)
         .single();
       if (!data) throw new Error("Restaurant not found");

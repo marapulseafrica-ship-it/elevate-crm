@@ -1,3 +1,4 @@
+import { availableReward, rewardAsPromo, inviteFor } from "@/lib/referrals";
 import { currencyFor } from "@/lib/countries";
 import { notFound, redirect } from "next/navigation";
 import { verifyCheckinPass } from "@/lib/checkin-pass";
@@ -22,7 +23,7 @@ interface Props {
 export default async function MenuPage({ params, searchParams }: Props) {
   const { data: restaurant } = await supabaseAdmin
     .from("restaurants")
-    .select("id, name, logo_url, is_active, google_review_url, country, timezone, whatsapp_phone_number_id, whatsapp_access_token, whatsapp_app_secret")
+    .select("id, name, slug, logo_url, is_active, google_review_url, country, timezone, whatsapp_phone_number_id, whatsapp_access_token, whatsapp_app_secret, subscription_tier, referral_enabled, referral_friend_percent, referral_referrer_percent")
     .eq("slug", params.slug)
     .single();
 
@@ -83,13 +84,20 @@ export default async function MenuPage({ params, searchParams }: Props) {
     nowIso: now, clock: restaurantClock(tz), segment: customerSegment, receivedCampaigns,
     usedPromoIds: new Set((used ?? []).map((u: any) => u.promotion_id as string)),
   };
-  const activePromos = (promotions ?? []).filter((p: any) => promoUsableNow(p, ctx));
+  const activePromos: any[] = (promotions ?? []).filter((p: any) => promoUsableNow(p, ctx));
+
+  // Referral reward (welcome gift for an invited friend, or a thank-you for inviting one).
+  // Shown like any other offer; the order API applies the same reward and marks it used.
+  const reward = await availableReward(supabaseAdmin, restaurant, customer.id);
+  if (reward) activePromos.push(rewardAsPromo(reward, restaurant.id));
+  const invite = await inviteFor(supabaseAdmin, restaurant, customer.id);
 
   const combos = await getLiveCombos(supabaseAdmin, restaurant.id, tz);
   // Holiday / seasonal offers get a banner at the top of the menu
   const seasonal = activePromos
     .filter((p: any) => p.occasion)
     .map((p: any) => ({ id: p.id, title: p.title as string, emoji: occasionEmoji(p.occasion), until: p.expires_at as string | null }));
+  if (reward) seasonal.unshift({ id: `referral:${reward.referralId}`, title: rewardAsPromo(reward, restaurant.id).title + " — this order", emoji: "🎁", until: null });
   // Happy hour / flash sale banners (flash sale shows a countdown)
   const timed = activePromos
     .filter((p: any) => p.kind === "happy_hour" || p.kind === "flash_sale")
@@ -119,6 +127,7 @@ export default async function MenuPage({ params, searchParams }: Props) {
       customerSegment={customerSegment}
       pass={searchParams.t!}
       optinLink={optin?.link ?? null}
+      invite={invite}
     />
   );
 }

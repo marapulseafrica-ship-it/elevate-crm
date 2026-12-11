@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { normalisePhone } from "@/lib/phone";
 import { signCheckinPass, localDate, clientIp } from "@/lib/checkin-pass";
 import { getOrCreateOptin } from "@/lib/optin";
+import { referralsOn, cleanCode, inviteFor } from "@/lib/referrals";
 
 const NEW_CUSTOMERS_PER_IP_PER_HOUR = 50;
 import { createClient } from "@supabase/supabase-js";
@@ -32,7 +33,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: "Invalid JSON" }, { status: 400 });
   }
 
-  const { api_key, name, phone, email, notes, lat, lng, birthday } = body ?? {};
+  const { api_key, name, phone, email, notes, lat, lng, birthday, ref } = body ?? {};
 
   if (!api_key || !name?.trim() || !phone?.trim()) {
     return NextResponse.json(
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest) {
   // Resolve restaurant by api_key
   const { data: restaurant, error: restaurantErr } = await supabaseAdmin
     .from("restaurants")
-    .select("id, name, email, slug, latitude, longitude, checkin_location_enabled, notification_preferences, country, timezone, whatsapp_phone_number_id, whatsapp_access_token, whatsapp_app_secret")
+    .select("id, name, email, slug, latitude, longitude, checkin_location_enabled, notification_preferences, country, timezone, whatsapp_phone_number_id, whatsapp_access_token, whatsapp_app_secret, subscription_tier, referral_enabled, referral_friend_percent, referral_referrer_percent")
     .eq("api_key", api_key)
     .eq("is_active", true)
     .single();
@@ -112,6 +113,7 @@ export async function POST(req: NextRequest) {
         pass: pass.token,
         pass_expires_at: pass.expiresAt,
         optin,
+        invite: await inviteFor(supabaseAdmin, restaurant, existingCustomer.id),
       });
     }
   } else {
@@ -191,6 +193,26 @@ export async function POST(req: NextRequest) {
 
   const customerId = customers[0].id;
   const isNew = customers[0].total_visits === 0;
+
+  // Referral: only a brand-new number can be referred (regulars can't be "invited"),
+  // only on Pro/Premium, and never by themselves. The referral starts as pending and is
+  // confirmed when this friend's order is completed (or by the owner).
+  let invitedBy: string | null = null;
+  const refCode = cleanCode(ref);
+  if (refCode && !isExisting && referralsOn(restaurant)) {
+    const { data: referrer } = await supabaseAdmin
+      .from("customers").select("id, name, phone")
+      .eq("restaurant_id", restaurant.id).eq("referral_code", refCode).maybeSingle();
+    if (referrer && referrer.id !== customerId && referrer.phone !== normalisedPhone) {
+      const { error: refErr } = await supabaseAdmin.from("customer_referrals").insert({
+        restaurant_id: restaurant.id, referrer_id: referrer.id, friend_id: customerId,
+      });
+      if (!refErr) {
+        await supabaseAdmin.from("customers").update({ referred_by_id: referrer.id }).eq("id", customerId);
+        invitedBy = String(referrer.name ?? "a friend").split(" ")[0];
+      }
+    }
+  }
 
   // Insert visit — capture ID for attribution
   const { data: visitRow } = await supabaseAdmin.from("visits").insert({
@@ -369,6 +391,9 @@ export async function POST(req: NextRequest) {
     pass: pass.token,
     pass_expires_at: pass.expiresAt,
     optin,
+    invite: await inviteFor(supabaseAdmin, restaurant, customerId),
+    invited_by: invitedBy,
+    welcome_percent: invitedBy ? Number(restaurant.referral_friend_percent ?? 10) : null,
   });
 }
 

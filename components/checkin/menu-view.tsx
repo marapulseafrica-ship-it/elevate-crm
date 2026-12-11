@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
+import { InviteCard } from "./checkin-form";
 import type { MenuCategory, MenuItem, MenuPromotion } from "@/types/database";
 import type { LiveCombo } from "@/lib/combos";
 import { ShoppingCart, Plus, Minus, Trash2, CheckCircle, UtensilsCrossed, Star, ExternalLink, X } from "lucide-react";
@@ -30,6 +31,7 @@ interface Props {
   combos?: LiveCombo[];
   seasonal?: { id: string; title: string; emoji: string; until: string | null }[];
   timed?: { id: string; kind: "happy_hour" | "flash_sale"; title: string; endsAt: string | null; untilTime: string | null; onePerCustomer: boolean }[];
+  invite?: { code: string; link: string; friendPercent: number; referrerPercent: number; whatsappUrl: string } | null;
 }
 
 // Live "ends in 1:23:45" for flash sales
@@ -135,7 +137,7 @@ function WhatsAppOptinBanner({ link, restaurantName, onDismiss }: { link: string
   );
 }
 
-export function MenuView({ currency = "ZMW", restaurantName, logoUrl, slug, restaurantId, googleReviewUrl, customerName, phone, categories, items, promotions, customerSegment, pass, optinLink = null, combos = [], seasonal = [], timed = [] }: Props) {
+export function MenuView({ currency = "ZMW", restaurantName, logoUrl, slug, restaurantId, googleReviewUrl, customerName, phone, categories, items, promotions, customerSegment, pass, optinLink = null, combos = [], seasonal = [], timed = [], invite = null }: Props) {
   const [optinDismissed, setOptinDismissed] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [activeCategory, setActiveCategory] = useState<string>(categories[0]?.id ?? "all");
@@ -653,6 +655,12 @@ export function MenuView({ currency = "ZMW", restaurantName, logoUrl, slug, rest
           </div>
         )}
       </div>
+
+      {invite && (
+        <div className="px-4 pb-6">
+          <InviteCard invite={invite} restaurantName={restaurantName} />
+        </div>
+      )}
 
       {/* Floating cart button */}
       {cart.length > 0 && (

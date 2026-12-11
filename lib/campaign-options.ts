@@ -23,7 +23,7 @@ export const CAMPAIGN_TYPES: { id: string; label: string; minPlan: PlanTier; sug
   { id: "promotion",      label: "Send Promotion",         minPlan: "basic",   suggestion: "This weekend only: 20% off all our main dishes. See you soon!" },
   { id: "general",        label: "Announcement",           minPlan: "basic",   suggestion: "Something new is on the menu! Come and try our new dish this week." },
   { id: "loyalty_reward", label: "Reward Loyal Customers", minPlan: "pro",     suggestion: "Thank you for being one of our regulars! Your next meal comes with a free drink on us." },
-  { id: "referral",       label: "Bring a Friend",         minPlan: "pro",     suggestion: "Bring a friend this week and you both get 10% off your meal." },
+  { id: "referral",       label: "Bring a Friend",         minPlan: "pro",     suggestion: "Bring a friend! They get a discount on their first order and you get a reward when they visit. Share your link: {{referral_link}}" },
   { id: "seasonal",       label: "Holiday & Seasonal",     minPlan: "pro",     suggestion: "Celebrate the holiday with us! Enjoy our special festive offer this week — book your table now." },
   { id: "happy_hour",     label: "Happy Hour",             minPlan: "premium", suggestion: "Happy hour is on! 20% off selected meals and drinks from 15:00 to 17:00, Monday to Friday. See you soon!" },
   { id: "flash_sale",     label: "Flash Sale",             minPlan: "premium", suggestion: "⚡ Flash sale! 25% off selected meals for the next 3 hours only. Order now before it ends!" },

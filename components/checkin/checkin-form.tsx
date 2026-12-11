@@ -13,6 +13,15 @@ interface Props {
   apiKey: string;
   slug: string;
   locationEnabled: boolean;
+  invite?: { code: string; by: string; percent: number } | null;
+}
+
+interface Invite {
+  code: string;
+  link: string;
+  friendPercent: number;
+  referrerPercent: number;
+  whatsappUrl: string;
 }
 
 interface CheckinResult {
@@ -22,11 +31,14 @@ interface CheckinResult {
   pass: string;
   already?: boolean;
   optin?: { link: string; code: string } | null;
+  invite?: Invite | null;
+  invitedBy?: string | null;
+  welcomePercent?: number | null;
 }
 
 const storageKey = (slug: string) => `elevate_checkin_${slug}`;
 
-export function CheckinForm({ restaurantName, logoUrl, apiKey, slug, locationEnabled }: Props) {
+export function CheckinForm({ restaurantName, logoUrl, apiKey, slug, locationEnabled, invite = null }: Props) {
   const [name, setName]   = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -86,6 +98,7 @@ export function CheckinForm({ restaurantName, logoUrl, apiKey, slug, locationEna
           phone,
           email: email || undefined,
           birthday: bMonth && bDay ? `${bMonth}-${bDay}` : undefined,
+          ref: invite?.code,
           lat: coords?.lat,
           lng: coords?.lng,
         }),
@@ -106,7 +119,10 @@ export function CheckinForm({ restaurantName, logoUrl, apiKey, slug, locationEna
           }));
         } catch {}
         setSubmittedName(name);
-        setResult({ is_new: data.is_new, visit_number: data.visit_number, pass: data.pass, already: !!data.already_checked_in, optin: data.optin ?? null });
+        setResult({
+          is_new: data.is_new, visit_number: data.visit_number, pass: data.pass, already: !!data.already_checked_in,
+          optin: data.optin ?? null, invite: data.invite ?? null, invitedBy: data.invited_by ?? null, welcomePercent: data.welcome_percent ?? null,
+        });
       }
     } catch {
       setError("Network error. Please try again.");
@@ -166,6 +182,13 @@ export function CheckinForm({ restaurantName, logoUrl, apiKey, slug, locationEna
               </a>
             </div>
           )}
+          {result.invitedBy && result.welcomePercent && (
+            <div className="mt-5 rounded-xl border border-orange-200 bg-orange-50 p-4 text-left">
+              <p className="text-sm font-semibold text-orange-900">🎁 {result.welcomePercent}% off your first order</p>
+              <p className="text-xs text-orange-800 mt-1">A welcome gift because {result.invitedBy} invited you. It&apos;s already applied on the menu.</p>
+            </div>
+          )}
+          {result.invite && <InviteCard invite={result.invite} restaurantName={restaurantName} />}
           <a
             href={menuUrl}
             className="mt-5 w-full flex items-center justify-center gap-2 bg-orange-500 hover:bg-orange-600 text-white font-semibold py-3 rounded-xl transition-colors text-sm"
@@ -194,6 +217,11 @@ export function CheckinForm({ restaurantName, logoUrl, apiKey, slug, locationEna
           )}
           <h1 className="text-xl font-bold text-slate-800">{restaurantName}</h1>
           <p className="text-sm text-slate-500 mt-1">Check in to earn loyalty rewards</p>
+          {invite && (
+            <div className="mt-4 rounded-xl bg-orange-50 border border-orange-200 px-3 py-2.5 text-sm text-orange-900">
+              🎁 <b>{invite.by}</b> invited you — get <b>{invite.percent}% off</b> your first order.
+            </div>
+          )}
         </div>
 
         {/* Form */}
@@ -273,5 +301,32 @@ export function CheckinForm({ restaurantName, logoUrl, apiKey, slug, locationEna
         </form>
       </CardContent>
     </Card>
+  );
+}
+
+export function InviteCard({ invite, restaurantName }: { invite: Invite; restaurantName: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(invite.link); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch {}
+  };
+  return (
+    <div className="mt-5 rounded-xl border border-slate-200 bg-white p-4 text-left">
+      <p className="text-sm font-semibold text-slate-800">Invite a friend to {restaurantName}</p>
+      <p className="text-xs text-slate-500 mt-1">
+        They get <b>{invite.friendPercent}% off</b> their first order. When they come and their order is served,
+        you get <b>{invite.referrerPercent}% off</b> your next one.
+      </p>
+      <a
+        href={invite.whatsappUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-3 w-full flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#1ebe5a] text-white font-semibold py-2.5 rounded-xl transition-colors text-sm"
+      >
+        Share on WhatsApp
+      </a>
+      <button type="button" onClick={copy} className="mt-2 w-full text-xs text-slate-500 underline">
+        {copied ? "Link copied ✓" : "Copy my invite link"}
+      </button>
+    </div>
   );
 }

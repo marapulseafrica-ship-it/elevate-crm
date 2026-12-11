@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { LayoutDashboard, Users, Send, BarChart3, Settings, MessageSquare, Plus, HelpCircle, X, UtensilsCrossed, CreditCard, ShieldCheck, Briefcase } from "lucide-react";
+import { LayoutDashboard, Users, Send, BarChart3, Settings, MessageSquare, Plus, HelpCircle, X, UtensilsCrossed, CreditCard, ShieldCheck, Briefcase, Gift } from "lucide-react";
 import { useSidebar } from "./sidebar-context";
 
 const navigation = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { name: "Customers", href: "/customers", icon: Users },
   { name: "Campaigns", href: "/campaigns", icon: Send },
+  { name: "Referrals", href: "/referrals", icon: Gift },
   { name: "Menu", href: "/menu", icon: UtensilsCrossed },
   { name: "Analytics", href: "/analytics", icon: BarChart3 },
   { name: "Billing",   href: "/billing",   icon: CreditCard },
