@@ -13,6 +13,7 @@ import { format, isPast, differenceInDays } from "date-fns";
 import { formatNumber } from "@/lib/utils";
 import { ExtendButton } from "@/components/campaigns/extend-button";
 import { AiTimingCard } from "@/components/campaigns/ai-timing-card";
+import { emailReady } from "@/lib/restaurant-email";
 
 export default async function CampaignsPage() {
   const restaurant = (await getCurrentRestaurant())!;
@@ -57,6 +58,7 @@ export default async function CampaignsPage() {
   ]);
 
   const campaignsThisMonth = monthCampaignsRes.count ?? 0;
+  const { data: reach } = await createClient().rpc("get_campaign_reach", { p_restaurant_id: restaurant.id });
   const campaignLimitReached = !superAdmin && planLimits.campaigns !== Infinity && campaignsThisMonth >= planLimits.campaigns;
 
   const audienceCounts = {
@@ -152,6 +154,8 @@ export default async function CampaignsPage() {
           campaignLimitReached={campaignLimitReached}
           menuItems={menuItems}
           currency={currencyFor(restaurant.country)}
+          reach={reach as any}
+          emailEnabled={emailReady(restaurant as any)}
         />
 
         {/* Campaign History */}

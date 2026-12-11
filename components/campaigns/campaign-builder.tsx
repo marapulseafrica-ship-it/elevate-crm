@@ -21,7 +21,11 @@ interface Props {
   campaignLimitReached?: boolean;
   menuItems?: OfferMenuItem[];
   currency?: string;
+  reach?: { whatsapp: Record<string, number>; email: Record<string, number> } | null;
+  emailEnabled?: boolean;
 }
+
+type Channel = "whatsapp" | "email" | "both";
 
 const audiences = [
   { id: "all" as AudienceSegment,        label: "All Customers",    icon: Users,    color: "bg-blue-100 text-blue-700" },
@@ -52,13 +56,15 @@ function minDatetime(): string {
   return new Date(Date.now() + 60_000).toISOString().slice(0, 16);
 }
 
-export function CampaignBuilder({ restaurantId, restaurantName, templates, segmentCounts, campaignLimitReached = false, menuItems = [], currency = "ZMW" }: Props) {
+export function CampaignBuilder({ restaurantId, restaurantName, templates, segmentCounts, campaignLimitReached = false, menuItems = [], currency = "ZMW", reach = null, emailEnabled = false }: Props) {
   const router = useRouter();
   const [selectedAudience, setSelectedAudience] = useState<AudienceSegment>("all");
   const [selectedType, setSelectedType]         = useState<CampaignType>("promotion");
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
   const [campaignName, setCampaignName]         = useState("");
   const [messageBody, setMessageBody]           = useState("");
+  const [channel, setChannel]                   = useState<Channel>("whatsapp");
+  const [emailSubject, setEmailSubject]         = useState("");
   const [offer, setOffer]                       = useState<CampaignOfferValue>(EMPTY_OFFER);
 
   // duration (required)
@@ -91,7 +97,14 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
 
   const previewMessage = `Hi John, here's a message from ${restaurantName}: ${messageBody.trim()} Reply STOP to stop receiving offers.`;
 
-  const audienceCount = segmentCounts[selectedAudience] || 0;
+  // How many customers this reaches on the chosen channel(s)
+  const reachFor = (seg: string, ch: Channel) => {
+    if (!reach) return segmentCounts[seg] || 0;
+    const wa = reach.whatsapp?.[seg] ?? 0, em = reach.email?.[seg] ?? 0;
+    return ch === "whatsapp" ? wa : ch === "email" ? em : wa + em;
+  };
+  const audienceCount = reachFor(selectedAudience, channel);
+  const usesEmail = channel !== "whatsapp";
 
   const showToast = (type: "success" | "error", msg: string) => {
     setToast({ type, msg });
@@ -101,6 +114,7 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
   const resetForm = () => {
     setCampaignName("");
     setMessageBody("");
+    setEmailSubject("");
     setSelectedTemplateId("");
     setScheduledAt("");
     setShowSchedule(false);
@@ -116,6 +130,10 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
     }
     if (scheduleMode === "later" && !scheduledAt) {
       showToast("error", "Please choose a send date and time.");
+      return;
+    }
+    if (usesEmail && !emailSubject.trim()) {
+      showToast("error", "Add an email subject line.");
       return;
     }
     if (!offerIsValid(offer)) {
@@ -146,6 +164,8 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
       audience_segment: selectedAudience,
       template_id:      selectedTemplateId || null,
       message_body:     messageBody,
+      channel,
+      email_subject:    usesEmail ? emailSubject.trim() : null,
       audience_count:   audienceCount,
       status:           "scheduled",
       scheduled_at:     sendTime,
@@ -210,6 +230,32 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
       <Card className="lg:col-span-2 p-6 bg-white">
         <h2 className="text-xl font-semibold mb-6">Create Campaign</h2>
 
+        {/* Channel */}
+        <div className="mb-6">
+          <div className="font-medium mb-3">Send by</div>
+          <div className="grid grid-cols-3 gap-2">
+            {([
+              { id: "whatsapp", label: "WhatsApp", emoji: "💬" },
+              { id: "email", label: "Email", emoji: "✉️" },
+              { id: "both", label: "Both", emoji: "💬✉️" },
+            ] as { id: Channel; label: string; emoji: string }[]).map((c) => {
+              const disabled = c.id !== "whatsapp" && !emailEnabled;
+              return (
+                <button key={c.id} type="button" disabled={disabled} onClick={() => setChannel(c.id)}
+                  className={`p-3 rounded-lg border-2 text-sm font-medium transition-all ${channel === c.id ? "border-primary bg-primary/5" : "border-slate-200 hover:border-slate-300"} disabled:opacity-40 disabled:cursor-not-allowed`}>
+                  <div className="text-lg leading-none mb-1">{c.emoji}</div>{c.label}
+                </button>
+              );
+            })}
+          </div>
+          {!emailEnabled && (
+            <p className="text-xs text-slate-500 mt-2">
+              Want to send by email too? <a href="/settings#email" className="text-primary underline">Connect your Resend account in Settings</a> — you pay Resend directly.
+            </p>
+          )}
+          {channel === "both" && <p className="text-xs text-slate-500 mt-2">Customers with both get the WhatsApp message and the email.</p>}
+        </div>
+
         {/* Step 1 — Audience */}
         <div className="mb-6">
           <div className="flex items-center gap-2 mb-3">
@@ -219,7 +265,7 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {audiences.map((aud) => {
               const Icon = aud.icon;
-              const count = segmentCounts[aud.id] || 0;
+              const count = reachFor(aud.id, channel);
               const isSelected = selectedAudience === aud.id;
               return (
                 <button
@@ -294,6 +340,16 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
             ))}
           </select>
 
+          {usesEmail && (
+            <input
+              type="text"
+              value={emailSubject}
+              onChange={(e) => setEmailSubject(e.target.value)}
+              placeholder="Email subject (e.g. We miss you — 20% off this week 🍽️)"
+              className="w-full mb-3 px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+          )}
+
           <textarea
             value={messageBody}
             onChange={(e) => setMessageBody(e.target.value)}
@@ -302,13 +358,26 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
             className="w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
           />
           <p className="text-xs text-slate-500 mt-1">
-            Just write your offer or message. The greeting and closing are added automatically when sent.
+            Just write your offer or message. The greeting{channel !== "whatsapp" ? ", your logo and the unsubscribe link are" : " and closing are"} added automatically when sent.
           </p>
 
-          {messageBody && (
+          {messageBody && channel !== "email" && (
             <div className="mt-3 p-3 rounded-lg bg-green-50 border border-green-100">
-              <p className="text-xs text-slate-500 mb-1">Preview</p>
+              <p className="text-xs text-slate-500 mb-1">WhatsApp preview</p>
               <p className="text-sm text-slate-700">{previewMessage}</p>
+            </div>
+          )}
+          {messageBody && usesEmail && (
+            <div className="mt-3 rounded-lg border bg-slate-50 p-3">
+              <p className="text-xs text-slate-500 mb-2">Email preview</p>
+              <div className="bg-white rounded-lg border p-4 text-sm text-slate-700 space-y-2">
+                <div className="text-xs text-slate-400">Subject: <b className="text-slate-700">{emailSubject || "(add a subject)"}</b></div>
+                <div className="text-center font-semibold">{restaurantName}</div>
+                <p>Hi John,</p>
+                <p className="whitespace-pre-line">{messageBody.trim()}</p>
+                {offer.enabled && <div className="rounded-md bg-violet-50 border border-violet-200 text-violet-800 font-semibold text-center py-2">Your offer shows here</div>}
+                <p className="text-[11px] text-slate-400 text-center pt-2">Unsubscribe link added automatically</p>
+              </div>
             </div>
           )}
         </div>

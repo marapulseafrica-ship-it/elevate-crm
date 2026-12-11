@@ -2,6 +2,9 @@ import { createClient } from "@supabase/supabase-js";
 import { inngest } from "../client";
 import { sendEmail } from "@/lib/email";
 import { campaignCompletedEmail } from "@/lib/email-templates";
+import { sendBatch as sendEmailBatch, campaignEmailHtml, campaignEmailText, fromHeader, emailReady } from "@/lib/restaurant-email";
+import { unsubscribeUrl } from "@/lib/unsubscribe";
+import { currencyFor } from "@/lib/countries";
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -12,6 +15,7 @@ interface Customer {
   id: string;
   name: string;
   phone: string;
+  email?: string | null;
 }
 
 interface Restaurant {
@@ -22,6 +26,59 @@ interface Restaurant {
   whatsapp_access_token: string;
   whatsapp_template_name: string;
   notification_preferences: Record<string, boolean> | null;
+  logo_url?: string | null;
+  country?: string | null;
+  resend_api_key?: string | null;
+  email_from_name?: string | null;
+  email_from_address?: string | null;
+  email_reply_to?: string | null;
+}
+
+// Email campaign batch: up to 100 per Resend request, through the restaurant's own Resend account
+async function sendEmailCampaignBatch(
+  customers: Customer[],
+  restaurant: Restaurant,
+  campaign: any,
+  campaignId: string,
+  offerLine: string | null,
+  endsAt: string | null
+): Promise<{ sent: number; failed: number }> {
+  const now = new Date().toISOString();
+  const rows: any[] = [];
+  for (let i = 0; i < customers.length; i += 100) {
+    const chunk = customers.slice(i, i + 100);
+    const emails = chunk.map((c) => {
+      const body = String(campaign.message_body)
+        .replace(/\{\{customer_name\}\}/g, c.name)
+        .replace(/\{\{restaurant_name\}\}/g, restaurant.name);
+      const unsub = unsubscribeUrl(c.id);
+      return {
+        from: fromHeader(restaurant as any, restaurant.name),
+        to: [c.email!],
+        reply_to: restaurant.email_reply_to || undefined,
+        subject: (campaign.email_subject || campaign.name).replace(/\{\{customer_name\}\}/g, c.name),
+        html: campaignEmailHtml({ restaurantName: restaurant.name, logoUrl: restaurant.logo_url, customerName: c.name, body, offerLine, endsAt, unsubscribeUrl: unsub }),
+        text: campaignEmailText({ restaurantName: restaurant.name, customerName: c.name, body, offerLine, unsubscribeUrl: unsub }),
+        headers: { "List-Unsubscribe": `<${unsub}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+      };
+    });
+    const { ids, error } = await sendEmailBatch(restaurant.resend_api_key!, emails);
+    chunk.forEach((c, j) => rows.push({
+      campaign_id: campaignId,
+      customer_id: c.id,
+      restaurant_id: campaign.restaurant_id,
+      channel: "email",
+      email_sent_to: c.email,
+      phone_sent_to: c.phone,
+      message_body: emails[j].text,
+      status: ids[j] ? "sent" : "failed",
+      email_message_id: ids[j],
+      error_message: ids[j] ? null : error,
+      sent_at: now,
+    }));
+  }
+  await supabaseAdmin.from("campaign_logs").insert(rows);
+  return { sent: rows.filter((r) => r.status === "sent").length, failed: rows.filter((r) => r.status === "failed").length };
 }
 
 async function sendWhatsAppMessage(
@@ -153,23 +210,32 @@ export const sendCampaign = inngest.createFunction(
     const restaurant = await step.run("get-restaurant", async () => {
       const { data } = await supabaseAdmin
         .from("restaurants")
-        .select("id,name,email,whatsapp_phone_number_id,whatsapp_access_token,whatsapp_template_name,notification_preferences")
+        .select("id,name,email,logo_url,country,whatsapp_phone_number_id,whatsapp_access_token,whatsapp_template_name,notification_preferences,resend_api_key,email_from_name,email_from_address,email_reply_to")
         .eq("id", campaign.restaurant_id)
         .single();
       if (!data) throw new Error("Restaurant not found");
       return data as Restaurant;
     });
 
-    // 3. Get segment customers
-    const customers = await step.run("get-customers", async () => {
-      const { data } = await supabaseAdmin.rpc("get_segment_customers", {
-        p_restaurant_id: campaign.restaurant_id,
-        p_segment: campaign.audience_segment,
+    const channel: string = campaign.channel ?? "whatsapp";
+    const useWhatsApp = channel === "whatsapp" || channel === "both";
+    const useEmail = (channel === "email" || channel === "both") && emailReady(restaurant);
+
+    // 3. Who receives it on each channel
+    const customers = useWhatsApp ? await step.run("get-customers", async () => {
+      const { data } = await supabaseAdmin.rpc("get_campaign_audience", {
+        p_restaurant_id: campaign.restaurant_id, p_segment: campaign.audience_segment, p_channel: "whatsapp",
       });
       return (data ?? []) as Customer[];
-    });
+    }) : [];
+    const emailCustomers = useEmail ? await step.run("get-email-customers", async () => {
+      const { data } = await supabaseAdmin.rpc("get_campaign_audience", {
+        p_restaurant_id: campaign.restaurant_id, p_segment: campaign.audience_segment, p_channel: "email",
+      });
+      return (data ?? []) as Customer[];
+    }) : [];
 
-    if (customers.length === 0) {
+    if (customers.length === 0 && emailCustomers.length === 0) {
       await supabaseAdmin.from("campaigns").update({
         status: "completed",
         sent_count: 0,
@@ -179,7 +245,6 @@ export const sendCampaign = inngest.createFunction(
     }
 
     // 4. Send in batches of 500 — each batch = ONE step
-    // 10,000 customers = 20 steps (not 10,000 steps)
     const BATCH_SIZE = 500;
     let totalSent = 0;
     let totalFailed = 0;
@@ -194,6 +259,29 @@ export const sendCampaign = inngest.createFunction(
 
       totalSent += result.sent;
       totalFailed += result.failed;
+    }
+
+    if (emailCustomers.length > 0) {
+      // Offer attached in the builder, shown in a highlighted box in the email
+      const offerInfo = await step.run("get-email-offer", async () => {
+        const { data: promo } = await supabaseAdmin.from("menu_promotions")
+          .select("discount_type, discount_value, applicable_items, expires_at").eq("campaign_id", campaignId).eq("is_active", true).maybeSingle();
+        if (!promo) return { line: null, endsAt: null };
+        const cur = currencyFor(restaurant.country ?? "ZM");
+        const amount = promo.discount_type === "percent" ? `${Number(promo.discount_value)}% off` : `${cur} ${Number(promo.discount_value)} off`;
+        const scope = (promo.applicable_items ?? []).length ? "selected dishes" : "the whole menu";
+        return {
+          line: `${amount} ${scope}`,
+          endsAt: promo.expires_at ? new Date(promo.expires_at).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : null,
+        };
+      });
+      for (let i = 0; i < emailCustomers.length; i += BATCH_SIZE) {
+        const batch = emailCustomers.slice(i, i + BATCH_SIZE);
+        const result = await step.run(`send-email-batch-${Math.floor(i / BATCH_SIZE) + 1}`, async () =>
+          sendEmailCampaignBatch(batch, restaurant, campaign, campaignId, offerInfo.line, offerInfo.endsAt));
+        totalSent += result.sent;
+        totalFailed += result.failed;
+      }
     }
 
     // 5. Mark campaign completed

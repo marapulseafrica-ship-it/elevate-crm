@@ -223,7 +223,7 @@ export function CheckinForm({ restaurantName, logoUrl, apiKey, slug, locationEna
 
           <div className="space-y-1.5">
             <Label htmlFor="email">
-              Email <span className="text-slate-400 font-normal">(optional)</span>
+              Email for offers <span className="text-slate-400 font-normal">(optional)</span>
             </Label>
             <Input
               id="email"
@@ -233,6 +233,9 @@ export function CheckinForm({ restaurantName, logoUrl, apiKey, slug, locationEna
               onChange={(e) => setEmail(e.target.value)}
               autoComplete="email"
             />
+            {email.trim() && (
+              <p className="text-[11px] text-slate-500">You&apos;ll get offers by email. Unsubscribe anytime with one tap.</p>
+            )}
           </div>
 
           {error && (

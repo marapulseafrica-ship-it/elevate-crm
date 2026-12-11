@@ -153,7 +153,13 @@ export async function POST(req: NextRequest) {
   // Existing customers keep their current choice; someone who replied STOP is never re-subscribed.
   if (!isExisting) upsertPayload.opted_in_whatsapp = false;
   if (!isExisting && notes?.trim()) upsertPayload.notes = notes.trim();
-  if (email?.trim()) upsertPayload.email = email.trim();
+  // Giving an email at check-in = agreeing to email offers (shown on the form). Someone who
+  // unsubscribed stays unsubscribed (email_unsubscribed_at is never cleared here).
+  const cleanEmail = String(email ?? "").trim().toLowerCase();
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    upsertPayload.email = cleanEmail;
+    upsertPayload.opted_in_email = true;
+  }
 
   const { data: customers, error: upsertErr } = await supabaseAdmin
     .from("customers")

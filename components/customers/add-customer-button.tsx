@@ -12,7 +12,7 @@ interface Props {
   disabled?: boolean;        // plan limit reached
 }
 
-const EMPTY = { name: "", phone: "", email: "", birthday: "", notes: "", optedInWhatsapp: true, visitedToday: true };
+const EMPTY = { name: "", phone: "", email: "", birthday: "", notes: "", optedInWhatsapp: true, optedInEmail: true, visitedToday: true };
 
 export function AddCustomerButton({ phoneExample, disabled = false }: Props) {
   const router = useRouter();
@@ -130,6 +130,12 @@ export function AddCustomerButton({ phoneExample, disabled = false }: Props) {
                   <input type="checkbox" checked={form.optedInWhatsapp} onChange={set("optedInWhatsapp")} className="mt-0.5 w-4 h-4 accent-[hsl(var(--primary))]" />
                   <span><span className="font-medium text-slate-800">Customer agreed to receive WhatsApp offers</span><br /><span className="text-xs text-slate-500">Only tick this if they said yes. Customers who haven&apos;t agreed won&apos;t receive campaigns.</span></span>
                 </label>
+                {form.email.trim() && (
+                  <label className="flex items-start gap-3 text-sm cursor-pointer">
+                    <input type="checkbox" checked={form.optedInEmail} onChange={set("optedInEmail")} className="mt-0.5 w-4 h-4 accent-[hsl(var(--primary))]" />
+                    <span><span className="font-medium text-slate-800">Customer agreed to receive email offers</span><br /><span className="text-xs text-slate-500">Every email has an unsubscribe link.</span></span>
+                  </label>
+                )}
               </div>
 
               {error && (

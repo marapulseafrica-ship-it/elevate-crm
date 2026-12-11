@@ -16,6 +16,7 @@ import { SecuritySettingsForm } from "@/components/settings/security-settings-fo
 import { GoogleReviewForm } from "@/components/settings/google-review-form";
 import { CountryForm } from "@/components/settings/country-form";
 import { AgentCodeForm } from "@/components/settings/agent-code-form";
+import { EmailCampaignSettings } from "@/components/settings/email-campaign-settings";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { getCountry } from "@/lib/countries";
 
@@ -96,6 +97,14 @@ export default async function SettingsPage() {
           />
         </div>
         <WhatsAppCredentialsForm restaurant={restaurant} />
+
+        {/* Email campaigns via the restaurant's own Resend account */}
+        <EmailCampaignSettings restaurant={{
+          name: restaurant.name, email: restaurant.email,
+          email_from_name: (restaurant as any).email_from_name, email_from_address: (restaurant as any).email_from_address,
+          email_reply_to: (restaurant as any).email_reply_to,
+          key_last4: (restaurant as any).resend_api_key ? String((restaurant as any).resend_api_key).slice(-4) : null,
+        }} />
 
         {/* Notification Settings */}
         <NotificationSettingsForm restaurant={restaurant} />

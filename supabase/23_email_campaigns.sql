@@ -1,0 +1,3 @@
+-- Applied via migration "email_campaigns": restaurants.resend_* / email_* columns, campaigns.channel/email_subject,
+-- campaign_logs.channel/email_sent_to/email_message_id, customers.email_unsubscribed_at,
+-- get_campaign_audience(restaurant, segment, channel), get_campaign_reach(restaurant).

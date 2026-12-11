@@ -25,6 +25,7 @@ export async function POST(req: NextRequest) {
   const birthday = String(body?.birthday ?? "").trim();
   const notes = String(body?.notes ?? "").trim();
   const optedIn = body?.optedInWhatsapp !== false;
+  const optedInEmail = body?.optedInEmail !== false;
   const visitedToday = body?.visitedToday !== false;
 
   if (!name) return NextResponse.json({ error: "Please enter the customer's name." }, { status: 400 });
@@ -68,7 +69,8 @@ export async function POST(req: NextRequest) {
       restaurant_id: restaurant.id,
       name,
       phone,
-      email: email || null,
+      email: email ? email.toLowerCase() : null,
+      opted_in_email: !!email && optedInEmail,
       birthday: birthday || null,
       notes: notes || null,
       opted_in_whatsapp: optedIn,

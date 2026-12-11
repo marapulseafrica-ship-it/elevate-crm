@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { inngest } from "@/inngest/client";
 import { getCurrentRestaurant } from "@/lib/queries/restaurant";
 import { isSubscriptionExpired } from "@/lib/subscription";
+import { emailReady } from "@/lib/restaurant-email";
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -29,7 +30,7 @@ export async function POST(req: NextRequest) {
   // Fetch the campaign
   const { data: campaign, error } = await supabaseAdmin
     .from("campaigns")
-    .select("id, name, scheduled_at, ends_at, status, restaurant_id, message_body, audience_segment, campaign_type")
+    .select("id, name, scheduled_at, ends_at, status, restaurant_id, message_body, audience_segment, campaign_type, channel, email_subject")
     .eq("id", campaignId)
     .single();
 
@@ -39,6 +40,10 @@ export async function POST(req: NextRequest) {
 
   if (isSubscriptionExpired(restaurant)) {
     return NextResponse.json({ error: "Your subscription has expired. Renew in Billing to send campaigns." }, { status: 402 });
+  }
+
+  if (campaign.channel && campaign.channel !== "whatsapp" && !emailReady(restaurant as any)) {
+    return NextResponse.json({ error: "Connect your Resend account in Settings before sending by email." }, { status: 400 });
   }
 
   if (!["scheduled", "draft"].includes(campaign.status)) {
