@@ -11,12 +11,16 @@ export async function GET() {
   const db = staffDb();
   const since = new Date(Date.now() - 18 * 3600 * 1000).toISOString();
 
-  const { data: orders } = await db.from("orders")
-    .select("id, customer_name, table_number, status, total_amount, notes, created_at, payment_method, paid_at, cancel_reason, promotion_id, items:order_items(item_name, quantity, item_price, subtotal), menu_promotions(title), order_events(actor, action, note, created_at)")
+  const { data: orders, error } = await db.from("orders")
+    .select("id, customer_name, table_number, status, total_amount, notes, created_at, payment_method, paid_at, cancel_reason, promotion_id, items:order_items(item_name, quantity, item_price, subtotal), menu_promotions!orders_promotion_id_fkey(title), order_events(actor, action, note, created_at)")
     .eq("restaurant_id", session.restaurant.id)
     .or(`status.in.(pending,confirmed),created_at.gte."${since}"`)
     .order("created_at", { ascending: false })
     .limit(150);
+  if (error) {
+    console.error("[staff/orders]", error.message);
+    return NextResponse.json({ error: "Could not load orders." }, { status: 500 });
+  }
 
   const ids = (orders ?? []).map((o: any) => o.id);
   const { data: rewards } = ids.length

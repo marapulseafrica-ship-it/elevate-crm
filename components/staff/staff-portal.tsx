@@ -89,12 +89,15 @@ function OrdersBoard({ currency, onSignedOut }: { currency: string; onSignedOut:
   const [loading, setLoading] = useState(true);
   const [sound, setSound] = useState(false);
   const [showDone, setShowDone] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const seen = useRef<Set<string> | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/staff/orders", { cache: "no-store" });
     if (res.status === 401) { onSignedOut(); return; }
     const data = await res.json().catch(() => ({ orders: [] }));
+    if (!res.ok) { setLoadError(data.error ?? "Could not load orders."); setLoading(false); return; }
+    setLoadError("");
     const list: StaffOrder[] = data.orders ?? [];
     const pendingIds = list.filter((o) => o.status === "pending").map((o) => o.id);
     if (seen.current && pendingIds.some((id) => !seen.current!.has(id)) && sound) ding();
@@ -121,6 +124,7 @@ function OrdersBoard({ currency, onSignedOut }: { currency: string; onSignedOut:
         <button onClick={load} className="text-xs text-slate-500 flex items-center gap-1"><RefreshCw className="w-3.5 h-3.5" /> Refresh</button>
       </div>
 
+      {loadError && <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">{loadError} Retrying automatically…</p>}
       {loading ? <p className="text-sm text-slate-500 p-6 text-center">Loading orders…</p> : (
         <>
           <Section title="New orders" count={pending.length} tone="yellow">
