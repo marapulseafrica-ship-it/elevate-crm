@@ -10,7 +10,6 @@ export const CAMPAIGN_AUDIENCES: { id: string; label: string; minPlan: PlanTier;
   { id: "all",                 label: "All Customers",          minPlan: "basic",   hint: "Everyone who can receive campaigns" },
   { id: "inactive_30d",        label: "Inactive (30+ days)",    minPlan: "basic",   hint: "Haven't visited in a month" },
   { id: "loyal",               label: "Loyal Customers",        minPlan: "pro",     hint: "5 or more visits" },
-  { id: "new",                 label: "New Customers",          minPlan: "pro",     hint: "First visit" },
   { id: "returning",           label: "Returning Customers",    minPlan: "pro",     hint: "2–4 visits" },
   { id: "inactive_60d",        label: "Inactive (60+ days)",    minPlan: "pro",     hint: "Haven't visited in 2 months" },
   { id: "inactive_90d",        label: "Lost (90+ days)",        minPlan: "premium", hint: "Haven't visited in 3 months" },

@@ -59,7 +59,7 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
     notIncluded: [
       "Lunch combos (set days & hours)",
       "Holiday & seasonal promotions",
-      "Campaigns to loyal, new or returning customers",
+      "Campaigns to loyal or returning customers",
       "Reward & Bring-a-friend campaigns",
       "Revenue analytics",
       "AI food insights",
@@ -82,7 +82,7 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
       "Campaigns to up to 500 customers",
       "4 campaigns per month",
       "Everything in Basic",
-      "Target loyal, new & returning customers",
+      "Target loyal & returning customers",
       "More campaign types: Reward loyal, Bring a friend, Holiday",
       "Up to 10 live combos + lunch combos (set days & hours)",
       "Holiday & seasonal promotions with menu banner & holiday calendar",
