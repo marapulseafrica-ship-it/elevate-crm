@@ -49,7 +49,7 @@ function verify(token: string | undefined): Token | null {
 }
 
 export interface StaffSession {
-  staff: { id: string; name: string; role: "staff" | "manager" };
+  staff: { id: string; name: string; role: "staff" | "manager"; mustChangePin: boolean };
   restaurant: { id: string; name: string; slug: string; country: string | null; timezone: string | null; logo_url: string | null };
 }
 
@@ -59,13 +59,13 @@ export async function getStaffSession(slug?: string): Promise<StaffSession | nul
   if (!t) return null;
   const db = staffDb();
   const { data: s } = await db.from("restaurant_staff")
-    .select("id, name, role, is_active, session_version, restaurant_id, restaurants(id, name, slug, country, timezone, logo_url, is_active)")
+    .select("id, name, role, is_active, session_version, must_change_pin, restaurant_id, restaurants(id, name, slug, country, timezone, logo_url, is_active)")
     .eq("id", t.s).maybeSingle();
   const r: any = (s as any)?.restaurants;
   if (!s || !s.is_active || s.session_version !== t.v || s.restaurant_id !== t.r || !r?.is_active) return null;
   if (slug && r.slug !== slug) return null;
   return {
-    staff: { id: s.id, name: s.name, role: s.role as "staff" | "manager" },
+    staff: { id: s.id, name: s.name, role: s.role as "staff" | "manager", mustChangePin: !!(s as any).must_change_pin },
     restaurant: { id: r.id, name: r.name, slug: r.slug, country: r.country, timezone: r.timezone, logo_url: r.logo_url },
   };
 }
@@ -77,4 +77,12 @@ export function restaurantTz(r: { country?: string | null; timezone?: string | n
 /** Today's date (YYYY-MM-DD) in the restaurant's time zone — used for "sold out today". */
 export function todayIn(tz: string) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
+/** For portal actions: signed in AND has chosen their own PIN. */
+export async function requireStaff(): Promise<{ session: StaffSession } | { error: string; status: number }> {
+  const session = await getStaffSession();
+  if (!session) return { error: "Please sign in.", status: 401 };
+  if (session.staff.mustChangePin) return { error: "Choose your own PIN first.", status: 403 };
+  return { session };
 }

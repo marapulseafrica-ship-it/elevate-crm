@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Copy, UserPlus, KeyRound } from "lucide-react";
 
 export interface StaffRow {
-  id: string; name: string; phone: string; role: "staff" | "manager"; is_active: boolean;
+  id: string; name: string; phone: string; role: "staff" | "manager"; is_active: boolean; must_change_pin?: boolean;
   locked_until: string | null; last_login_at: string | null; created_at: string;
 }
 
@@ -36,14 +36,14 @@ export function StaffManager({ rows, limit, portalUrl }: { rows: StaffRow[]; lim
   };
 
   const add = async () => {
-    const ok = await call("/api/owner/staff", "POST", form, `${form.name} added. Their PIN is ${form.pin} — share it with them privately.`);
+    const ok = await call("/api/owner/staff", "POST", form, `${form.name} added. Their temporary PIN is ${form.pin} — give it to them privately. They'll choose their own PIN the first time they sign in.`);
     if (ok) { setForm({ name: "", phone: "", role: "staff", pin: randomPin() }); setAdding(false); }
   };
 
   const resetPin = async (r: StaffRow) => {
     const pin = randomPin();
-    if (!confirm(`Give ${r.name} a new PIN? Their old PIN stops working and they'll be signed out.`)) return;
-    await call(`/api/owner/staff/${r.id}`, "PATCH", { pin }, `${r.name}'s new PIN is ${pin} — share it with them privately.`);
+    if (!confirm(`Give ${r.name} a new temporary PIN? Their current PIN stops working, they'll be signed out, and they'll choose a new private PIN when they sign in.`)) return;
+    await call(`/api/owner/staff/${r.id}`, "PATCH", { pin }, `${r.name}'s temporary PIN is ${pin} — give it to them privately. They'll choose their own PIN when they sign in.`);
   };
 
   return (
@@ -51,7 +51,8 @@ export function StaffManager({ rows, limit, portalUrl }: { rows: StaffRow[]; lim
       <Card className="p-5 bg-white">
         <h3 className="font-semibold">Staff portal</h3>
         <p className="text-sm text-slate-500 mt-1">
-          Staff open this link on the counter tablet or their phone and sign in with their phone number and PIN.
+          Staff open this link on the counter tablet or their phone and sign in with their phone number and the temporary PIN you give them —
+          then they choose their own private PIN, so only they can act under their name.
           They can see and handle orders, mark dishes sold out, and see today&apos;s offers — not your revenue, customers, campaigns or settings.
         </p>
         <div className="mt-3 flex items-center gap-2">
@@ -85,7 +86,7 @@ export function StaffManager({ rows, limit, portalUrl }: { rows: StaffRow[]; lim
               </select>
             </div>
             <div className="space-y-1">
-              <Label>4-digit PIN</Label>
+              <Label>Temporary PIN</Label>
               <Input value={form.pin} onChange={(e) => setForm({ ...form, pin: e.target.value.replace(/\D/g, "").slice(0, 4) })} inputMode="numeric" />
             </div>
             <div className="md:col-span-4 flex gap-2">
@@ -108,7 +109,7 @@ export function StaffManager({ rows, limit, portalUrl }: { rows: StaffRow[]; lim
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold">{r.name} <span className="text-xs font-normal text-slate-500">· {r.phone}</span></p>
                     <p className="text-xs text-slate-500">
-                      {r.is_active ? (r.last_login_at ? `Last signed in ${new Date(r.last_login_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "Hasn't signed in yet") : "Access switched off"}
+                      {r.is_active && r.must_change_pin ? "Waiting to choose their own PIN" : r.is_active ? (r.last_login_at ? `Last signed in ${new Date(r.last_login_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "Hasn't signed in yet") : "Access switched off"}
                       {locked && <span className="text-red-600"> · locked after wrong PINs (reset PIN to unlock)</span>}
                     </p>
                   </div>

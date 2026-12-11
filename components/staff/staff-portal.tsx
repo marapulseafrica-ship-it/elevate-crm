@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
-import { Bell, BellOff, LogOut, RefreshCw } from "lucide-react";
+import { Bell, BellOff, KeyRound, LogOut, RefreshCw } from "lucide-react";
+import { SetPinForm } from "./staff-set-pin";
 
 type Method = "cash" | "mtn" | "airtel" | "card" | "other";
 const METHODS: { id: Method; label: string }[] = [
@@ -39,6 +40,7 @@ function ding() {
 export function StaffPortal({ slug, restaurantName, staffName, role, currency }: Props) {
   const router = useRouter();
   const [tab, setTab] = useState<"orders" | "menu" | "today">("orders");
+  const [changingPin, setChangingPin] = useState(false);
 
   const signOut = async () => {
     await fetch("/api/staff/logout", { method: "POST" });
@@ -52,7 +54,10 @@ export function StaffPortal({ slug, restaurantName, staffName, role, currency }:
           <p className="font-bold leading-tight">{restaurantName}</p>
           <p className="text-xs text-slate-300">{staffName} · {role === "manager" ? "Manager" : "Staff"}</p>
         </div>
-        <button onClick={signOut} className="text-xs flex items-center gap-1 text-slate-300 hover:text-white"><LogOut className="w-4 h-4" /> Sign out</button>
+        <div className="flex items-center gap-3">
+          <button onClick={() => setChangingPin(!changingPin)} className="text-xs flex items-center gap-1 text-slate-300 hover:text-white"><KeyRound className="w-4 h-4" /> PIN</button>
+          <button onClick={signOut} className="text-xs flex items-center gap-1 text-slate-300 hover:text-white"><LogOut className="w-4 h-4" /> Sign out</button>
+        </div>
       </header>
       <nav className="bg-white border-b flex sticky top-[52px] z-10">
         {([["orders", "Orders"], ["menu", "Menu & offers"], ...(role === "manager" ? [["today", "Today"]] : [])] as [typeof tab, string][]).map(([id, label]) => (
@@ -63,6 +68,12 @@ export function StaffPortal({ slug, restaurantName, staffName, role, currency }:
         ))}
       </nav>
       <main className="p-3 md:p-6 max-w-5xl mx-auto">
+        {changingPin && (
+          <div className="bg-white border rounded-xl p-4 mb-4 max-w-sm">
+            <p className="text-sm font-semibold mb-3">Change your PIN</p>
+            <SetPinForm firstTime={false} onDone={() => setChangingPin(false)} />
+          </div>
+        )}
         {tab === "orders" && <OrdersBoard currency={currency} onSignedOut={() => router.refresh()} />}
         {tab === "menu" && <MenuPanel currency={currency} isManager={role === "manager"} />}
         {tab === "today" && role === "manager" && <TodayPanel currency={currency} />}

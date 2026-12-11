@@ -14,7 +14,7 @@ export default async function StaffAccountsPage() {
   const { data: { user } } = await supabase.auth.getUser();
   const { data: staff } = await supabase
     .from("restaurant_staff")
-    .select("id, name, phone, role, is_active, locked_until, last_login_at, created_at")
+    .select("id, name, phone, role, is_active, must_change_pin, locked_until, last_login_at, created_at")
     .eq("restaurant_id", restaurant.id)
     .order("created_at");
   const base = process.env.NEXT_PUBLIC_BASE_URL ?? "https://elevate-crm-gamma.vercel.app";

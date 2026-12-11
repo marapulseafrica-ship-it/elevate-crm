@@ -3,6 +3,7 @@ import { getStaffSession, staffDb } from "@/lib/staff-session";
 import { currencyFor } from "@/lib/countries";
 import { StaffLogin } from "@/components/staff/staff-login";
 import { StaffPortal } from "@/components/staff/staff-portal";
+import { FirstPinScreen } from "@/components/staff/staff-set-pin";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Staff — Elevate" };
@@ -15,6 +16,9 @@ export default async function StaffPage({ params }: { params: { slug: string } }
   const session = await getStaffSession(params.slug);
   if (!session) {
     return <StaffLogin slug={params.slug} restaurantName={restaurant.name} logoUrl={restaurant.logo_url} />;
+  }
+  if (session.staff.mustChangePin) {
+    return <FirstPinScreen restaurantName={session.restaurant.name} staffName={session.staff.name} />;
   }
   return (
     <StaffPortal

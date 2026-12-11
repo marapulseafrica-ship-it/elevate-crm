@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getStaffSession, staffDb, restaurantTz, todayIn } from "@/lib/staff-session";
+import { requireStaff, staffDb, restaurantTz, todayIn } from "@/lib/staff-session";
 
 // Any staff: mark a dish sold out for today (or back in stock).
 // Managers also: change name, price, or switch the dish on/off the menu.
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
-  const session = await getStaffSession();
-  if (!session) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
+  const auth = await requireStaff();
+  if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  const { session } = auth;
   const body = await req.json().catch(() => ({}));
   const update: Record<string, any> = {};
 

@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
-import { getStaffSession, staffDb } from "@/lib/staff-session";
+import { requireStaff, staffDb } from "@/lib/staff-session";
 
 export const dynamic = "force-dynamic";
 
 // Open orders plus today's finished ones. Staff see first names only — never phone numbers.
 export async function GET() {
-  const session = await getStaffSession();
-  if (!session) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
+  const auth = await requireStaff();
+  if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  const { session } = auth;
   const db = staffDb();
   const since = new Date(Date.now() - 18 * 3600 * 1000).toISOString();
 

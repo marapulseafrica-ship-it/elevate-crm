@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getStaffSession, staffDb, restaurantTz, todayIn } from "@/lib/staff-session";
+import { requireStaff, staffDb, restaurantTz, todayIn } from "@/lib/staff-session";
 import { getLiveCombos } from "@/lib/combos";
 import { restaurantClock, promoUsableNow } from "@/lib/promo-rules";
 
@@ -7,8 +7,9 @@ export const dynamic = "force-dynamic";
 
 // Menu (with today's sold-out state) and the offers customers can see right now
 export async function GET() {
-  const session = await getStaffSession();
-  if (!session) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
+  const auth = await requireStaff();
+  if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  const { session } = auth;
   const db = staffDb();
   const rid = session.restaurant.id;
   const tz = restaurantTz(session.restaurant);
