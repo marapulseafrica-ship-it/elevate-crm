@@ -227,8 +227,13 @@ export interface Order {
   notes: string | null;
   created_at: string;
   updated_at: string;
+  payment_method?: PaymentMethod | null;
+  paid_at?: string | null;
+  cancel_reason?: string | null;
   items?: OrderItem[];
 }
+
+export type PaymentMethod = "cash" | "mtn" | "airtel" | "card" | "other";
 
 export interface OrderItem {
   id: string;

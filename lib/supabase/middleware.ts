@@ -45,6 +45,8 @@ export async function updateSession(request: NextRequest) {
     path.startsWith("/billing") ||
     path.startsWith("/help") ||
     path.startsWith("/notifications") ||
+    path.startsWith("/referrals") ||
+    path.startsWith("/staff-accounts") ||
     path.startsWith("/agent") ||
     path.startsWith("/sales-agents");
  

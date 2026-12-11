@@ -63,6 +63,13 @@ export default async function MenuPage({ params, searchParams }: Props) {
       .eq("is_active", true),
   ]);
 
+  // Dishes staff marked "sold out today" are hidden until tomorrow
+  const todayLocal = new Intl.DateTimeFormat("en-CA", {
+    timeZone: restaurant.timezone || (restaurant.country === "UG" ? "Africa/Kampala" : "Africa/Lusaka"),
+    year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(new Date());
+  const inStock = (items ?? []).filter((i: any) => i.sold_out_on !== todayLocal);
+
   const customerName = customer.name ?? "Guest";
   const phone = customer.phone ?? "";
   const customerSegment = customer.segment ?? "new";
@@ -123,7 +130,7 @@ export default async function MenuPage({ params, searchParams }: Props) {
       customerName={customerName}
       phone={phone}
       categories={(categories ?? []) as MenuCategory[]}
-      items={(items ?? []) as MenuItem[]}
+      items={inStock as MenuItem[]}
       promotions={activePromos as MenuPromotion[]}
       customerSegment={customerSegment}
       pass={searchParams.t!}

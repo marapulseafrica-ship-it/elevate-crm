@@ -19,11 +19,12 @@ function localNow(tz: string) {
 export async function getLiveCombos(db: SupabaseClient, restaurantId: string, tz: string): Promise<LiveCombo[]> {
   const { data } = await db
     .from("menu_combos")
-    .select("*, menu_combo_items(quantity, menu_items(name, price, is_available, image_url))")
+    .select("*, menu_combo_items(quantity, menu_items(name, price, is_available, sold_out_on, image_url))")
     .eq("restaurant_id", restaurantId)
     .eq("is_active", true);
   const now = new Date();
   const { dow, hhmm } = localNow(tz);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
   return (data ?? [])
     .filter((c: any) => {
       if (c.starts_at && new Date(c.starts_at) > now) return false;
@@ -32,7 +33,7 @@ export async function getLiveCombos(db: SupabaseClient, restaurantId: string, tz
       if (c.start_time && hhmm < c.start_time.slice(0, 5)) return false;
       if (c.end_time && hhmm >= c.end_time.slice(0, 5)) return false;
       const lines = c.menu_combo_items ?? [];
-      return lines.length > 0 && lines.every((l: any) => l.menu_items && l.menu_items.is_available);
+      return lines.length > 0 && lines.every((l: any) => l.menu_items && l.menu_items.is_available && l.menu_items.sold_out_on !== today);
     })
     .map((c: any) => ({
       id: c.id, name: c.name, description: c.description, kind: c.kind, serves: c.serves, price: Number(c.price),

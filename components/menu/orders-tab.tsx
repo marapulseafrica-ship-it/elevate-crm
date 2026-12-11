@@ -7,11 +7,18 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ShoppingBag, Clock, CheckCircle, XCircle, RefreshCw } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
-import type { Order, OrderItem, OrderStatus } from "@/types/database";
+import type { Order, OrderItem, OrderStatus, PaymentMethod } from "@/types/database";
+import { CashUp } from "@/components/staff/staff-portal";
 
 interface OrderWithItems extends Order {
   items: OrderItem[];
+  order_events?: { actor: string; action: string; note: string | null; created_at: string }[];
 }
+
+const PAY_METHODS: { id: PaymentMethod; label: string }[] = [
+  { id: "cash", label: "Cash" }, { id: "mtn", label: "MTN MoMo" }, { id: "airtel", label: "Airtel Money" },
+  { id: "card", label: "Card" }, { id: "other", label: "Other" },
+];
 
 interface Props {
   currency?: string;
@@ -31,18 +38,23 @@ export function OrdersTab({ currency = "ZMW", restaurantId, onPendingCountChange
   const [orders, setOrders] = useState<OrderWithItems[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<"active" | "all">("active");
+  const [paying, setPaying] = useState<string | null>(null);
+  const [summary, setSummary] = useState<any>(null);
+  const [showCashUp, setShowCashUp] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     const { data } = await supabase
       .from("orders")
-      .select("*, items:order_items(*)")
+      .select("*, items:order_items(*), order_events(actor, action, note, created_at)")
       .eq("restaurant_id", restaurantId)
       .order("created_at", { ascending: false })
       .limit(100);
     const loaded = (data as OrderWithItems[]) ?? [];
     setOrders(loaded);
     onPendingCountChange?.(loaded.filter((o) => o.status === "pending").length);
+    const { data: day } = await supabase.rpc("owner_day_summary", { p_restaurant_id: restaurantId });
+    setSummary(day ?? null);
     setLoading(false);
   }, [restaurantId, supabase]);
 
@@ -54,13 +66,18 @@ export function OrdersTab({ currency = "ZMW", restaurantId, onPendingCountChange
     return () => clearInterval(interval);
   }, [load]);
 
-  async function updateStatus(orderId: string, status: OrderStatus) {
-    await supabase.from("orders").update({ status }).eq("id", orderId);
-    setOrders((prev) => {
-      const updated = prev.map((o) => o.id === orderId ? { ...o, status } : o);
-      onPendingCountChange?.(updated.filter((o) => o.status === "pending").length);
-      return updated;
-    });
+  async function updateStatus(orderId: string, status: OrderStatus, extra: { payment_method?: PaymentMethod; cancel_reason?: string } = {}) {
+    const patch: Record<string, unknown> = { status, ...extra };
+    if (extra.payment_method) patch.paid_at = new Date().toISOString();
+    await supabase.from("orders").update(patch).eq("id", orderId);
+    setPaying(null);
+    load();
+  }
+
+  function cancelOrder(orderId: string) {
+    const reason = window.prompt("Reason for cancelling this order?");
+    if (!reason || reason.trim().length < 3) return;
+    updateStatus(orderId, "cancelled", { cancel_reason: reason.trim() });
   }
 
   const displayed = filter === "active"
@@ -90,6 +107,16 @@ export function OrdersTab({ currency = "ZMW", restaurantId, onPendingCountChange
           <RefreshCw className={`w-4 h-4 mr-1.5 ${loading ? "animate-spin" : ""}`} /> Refresh
         </Button>
       </div>
+
+      {summary && (
+        <Card className="p-4 bg-white">
+          <button onClick={() => setShowCashUp(!showCashUp)} className="w-full flex items-center justify-between text-sm">
+            <span className="font-semibold">Today: {summary.completed} paid orders · {currency} {Number(summary.revenue).toFixed(2)}</span>
+            <span className="text-xs text-primary">{showCashUp ? "Hide cash-up" : "Show cash-up"}</span>
+          </button>
+          {showCashUp && <div className="mt-3"><CashUp s={summary} currency={currency} /></div>}
+        </Card>
+      )}
 
       {loading && orders.length === 0 ? (
         <Card className="p-8 text-center bg-white">
@@ -136,6 +163,16 @@ export function OrdersTab({ currency = "ZMW", restaurantId, onPendingCountChange
               {order.notes && (
                 <p className="text-xs text-slate-500 italic mb-3">Note: {order.notes}</p>
               )}
+              {order.status === "completed" && order.payment_method && (
+                <p className="text-xs text-green-700 mb-2">Paid · {PAY_METHODS.find((m) => m.id === order.payment_method)?.label}</p>
+              )}
+              {order.cancel_reason && <p className="text-xs text-slate-600 mb-2">Cancel reason: {order.cancel_reason}</p>}
+              {(order.order_events ?? []).length > 0 && (
+                <p className="text-[11px] text-slate-400 mb-3">
+                  {(order.order_events ?? []).sort((a, b) => a.created_at.localeCompare(b.created_at))
+                    .map((e) => `${e.action} by ${e.actor} ${formatDistanceToNow(new Date(e.created_at), { addSuffix: true })}`).join(" · ")}
+                </p>
+              )}
 
               {/* Actions */}
               <div className="flex gap-2 flex-wrap">
@@ -144,13 +181,22 @@ export function OrdersTab({ currency = "ZMW", restaurantId, onPendingCountChange
                     <CheckCircle className="w-3.5 h-3.5 mr-1" /> Confirm
                   </Button>
                 )}
-                {order.status === "confirmed" && (
-                  <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white" onClick={() => updateStatus(order.id, "completed")}>
-                    <CheckCircle className="w-3.5 h-3.5 mr-1" /> Mark Complete
+                {(order.status === "pending" || order.status === "confirmed") && (paying === order.id ? (
+                  <div className="flex flex-wrap gap-1.5 items-center">
+                    <span className="text-xs text-slate-500">Paid with:</span>
+                    {PAY_METHODS.map((m) => (
+                      <button key={m.id} onClick={() => updateStatus(order.id, "completed", { payment_method: m.id })}
+                        className="text-xs border border-green-200 bg-green-50 text-green-800 rounded-md px-2 py-1">{m.label}</button>
+                    ))}
+                    <button onClick={() => setPaying(null)} className="text-xs text-slate-500 px-1">Back</button>
+                  </div>
+                ) : (
+                  <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white" onClick={() => setPaying(order.id)}>
+                    <CheckCircle className="w-3.5 h-3.5 mr-1" /> Paid &amp; complete
                   </Button>
-                )}
+                ))}
                 {(order.status === "pending" || order.status === "confirmed") && (
-                  <Button size="sm" variant="outline" className="text-red-600 border-red-200 hover:bg-red-50" onClick={() => updateStatus(order.id, "cancelled")}>
+                  <Button size="sm" variant="outline" className="text-red-600 border-red-200 hover:bg-red-50" onClick={() => cancelOrder(order.id)}>
                     <XCircle className="w-3.5 h-3.5 mr-1" /> Cancel
                   </Button>
                 )}

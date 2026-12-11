@@ -154,7 +154,7 @@ export async function POST(req: NextRequest) {
   const comboInputs = (items as OrderItemInput[]).filter((i) => i.combo_id);
   const itemIds: string[] = dishInputs.map((i) => i.menu_item_id!);
   const { data: menuItems } = itemIds.length
-    ? await supabaseAdmin.from("menu_items").select("id, name, price, is_available").eq("restaurant_id", restaurant.id).in("id", itemIds)
+    ? await supabaseAdmin.from("menu_items").select("id, name, price, is_available, sold_out_on").eq("restaurant_id", restaurant.id).in("id", itemIds)
     : { data: [] as any[] };
 
   const itemMap = new Map((menuItems ?? []).map((m: any) => [m.id, m]));
@@ -180,6 +180,9 @@ export async function POST(req: NextRequest) {
   for (const input of dishInputs) {
     const menuItem: any = itemMap.get(input.menu_item_id!);
     if (!menuItem || !menuItem.is_available) continue;
+    if (menuItem.sold_out_on && menuItem.sold_out_on === new Intl.DateTimeFormat("en-CA", {
+      timeZone: (restaurant as any).timezone || (restaurant.country === "UG" ? "Africa/Kampala" : "Africa/Lusaka"),
+      year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())) continue; // sold out today
     const qty = Math.max(1, Math.floor(input.qty));
     // Best offer this customer is entitled to for this dish
     const { price: unitPrice, promoId } = bestPrice(Number(menuItem.price), menuItem.id);
