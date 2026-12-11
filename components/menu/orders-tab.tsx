@@ -13,6 +13,7 @@ import { CashUp } from "@/components/staff/staff-portal";
 interface OrderWithItems extends Order {
   items: OrderItem[];
   order_events?: { actor: string; action: string; note: string | null; created_at: string }[];
+  server?: { name: string } | null;
 }
 
 const PAY_METHODS: { id: PaymentMethod; label: string }[] = [
@@ -46,7 +47,7 @@ export function OrdersTab({ currency = "ZMW", restaurantId, onPendingCountChange
     setLoading(true);
     const { data } = await supabase
       .from("orders")
-      .select("*, items:order_items(*), order_events(actor, action, note, created_at)")
+      .select("*, items:order_items(*), order_events(actor, action, note, created_at), server:restaurant_staff!orders_served_by_staff_id_fkey(name)")
       .eq("restaurant_id", restaurantId)
       .order("created_at", { ascending: false })
       .limit(100);
@@ -141,6 +142,7 @@ export function OrdersTab({ currency = "ZMW", restaurantId, onPendingCountChange
                     <span className={`text-xs px-2 py-0.5 rounded-full font-semibold capitalize ${statusColor[order.status]}`}>
                       {order.status}
                     </span>
+                    {order.server?.name && <span className="text-xs text-blue-700 font-medium">Served by {order.server.name}</span>}
                   </div>
                   <p className="text-xs text-slate-400 mt-0.5 flex items-center gap-1">
                     <Clock className="w-3 h-3" />

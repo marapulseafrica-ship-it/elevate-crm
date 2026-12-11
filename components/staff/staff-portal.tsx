@@ -18,6 +18,7 @@ interface StaffOrder {
   id: string; customer: string; table: string; status: "pending" | "confirmed" | "completed" | "cancelled";
   total: number; notes: string | null; created_at: string; payment_method: Method | null; cancel_reason: string | null;
   offer: string | null; items: { name: string; qty: number; subtotal: number }[];
+  servedById: string | null; servedBy: string | null;
   history: { actor: string; action: string; note: string | null; created_at: string }[];
 }
 
@@ -90,6 +91,7 @@ function OrdersBoard({ currency, onSignedOut }: { currency: string; onSignedOut:
   const [sound, setSound] = useState(false);
   const [showDone, setShowDone] = useState(false);
   const [loadError, setLoadError] = useState("");
+  const [me, setMe] = useState<{ id: string; isManager: boolean; team: { id: string; name: string }[] }>({ id: "", isManager: false, team: [] });
   const seen = useRef<Set<string> | null>(null);
 
   const load = useCallback(async () => {
@@ -98,6 +100,7 @@ function OrdersBoard({ currency, onSignedOut }: { currency: string; onSignedOut:
     const data = await res.json().catch(() => ({ orders: [] }));
     if (!res.ok) { setLoadError(data.error ?? "Could not load orders."); setLoading(false); return; }
     setLoadError("");
+    setMe({ id: data.me, isManager: !!data.isManager, team: data.team ?? [] });
     const list: StaffOrder[] = data.orders ?? [];
     const pendingIds = list.filter((o) => o.status === "pending").map((o) => o.id);
     if (seen.current && pendingIds.some((id) => !seen.current!.has(id)) && sound) ding();
@@ -112,6 +115,9 @@ function OrdersBoard({ currency, onSignedOut }: { currency: string; onSignedOut:
 
   const pending = orders.filter((o) => o.status === "pending");
   const confirmed = orders.filter((o) => o.status === "confirmed");
+  // Tables I'm serving (anything confirmed by the owner, with no server, counts as anyone's)
+  const mine = confirmed.filter((o) => o.servedById === me.id || !o.servedById);
+  const others = confirmed.filter((o) => o.servedById && o.servedById !== me.id);
   const done = orders.filter((o) => o.status === "completed" || o.status === "cancelled");
 
   return (
@@ -128,15 +134,18 @@ function OrdersBoard({ currency, onSignedOut }: { currency: string; onSignedOut:
       {loading ? <p className="text-sm text-slate-500 p-6 text-center">Loading orders…</p> : (
         <>
           <Section title="New orders" count={pending.length} tone="yellow">
-            {pending.length === 0 ? <Empty text="No new orders." /> : pending.map((o) => <OrderCard key={o.id} order={o} currency={currency} onDone={load} />)}
+            {pending.length === 0 ? <Empty text="No new orders." /> : pending.map((o) => <OrderCard key={o.id} order={o} currency={currency} onDone={load} me={me} />)}
           </Section>
-          <Section title="In progress" count={confirmed.length} tone="blue">
-            {confirmed.length === 0 ? <Empty text="Nothing in progress." /> : confirmed.map((o) => <OrderCard key={o.id} order={o} currency={currency} onDone={load} />)}
+          <Section title="My tables" count={mine.length} tone="blue">
+            {mine.length === 0 ? <Empty text="You're not serving any tables right now." /> : mine.map((o) => <OrderCard key={o.id} order={o} currency={currency} onDone={load} me={me} />)}
+          </Section>
+          <Section title={me.isManager ? "Other staff's tables (you can act on these as manager)" : "Other staff's tables"} count={others.length} tone="blue">
+            {others.length === 0 ? <Empty text="No other tables in progress." /> : others.map((o) => <OrderCard key={o.id} order={o} currency={currency} onDone={load} me={me} />)}
           </Section>
           <button onClick={() => setShowDone(!showDone)} className="text-sm font-semibold text-slate-600">
             {showDone ? "▾" : "▸"} Finished today ({done.length})
           </button>
-          {showDone && <div className="space-y-3">{done.map((o) => <OrderCard key={o.id} order={o} currency={currency} onDone={load} />)}</div>}
+          {showDone && <div className="space-y-3">{done.map((o) => <OrderCard key={o.id} order={o} currency={currency} onDone={load} me={me} />)}</div>}
         </>
       )}
     </div>
@@ -156,14 +165,17 @@ function Section({ title, count, tone, children }: { title: string; count: numbe
 }
 const Empty = ({ text }: { text: string }) => <p className="text-sm text-slate-400 bg-white rounded-xl border p-4">{text}</p>;
 
-function OrderCard({ order: o, currency, onDone }: { order: StaffOrder; currency: string; onDone: () => void }) {
-  const [mode, setMode] = useState<null | "pay" | "cancel">(null);
+function OrderCard({ order: o, currency, onDone, me }: { order: StaffOrder; currency: string; onDone: () => void; me: { id: string; isManager: boolean; team: { id: string; name: string }[] } }) {
+  const [mode, setMode] = useState<null | "pay" | "cancel" | "reassign">(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const open = o.status === "pending" || o.status === "confirmed";
+  // Someone else's table: staff can only look; managers can still act
+  const othersTable = o.status === "confirmed" && !!o.servedById && o.servedById !== me.id;
+  const canAct = open && (!othersTable || me.isManager);
 
-  const act = async (action: "confirm" | "complete" | "cancel", extra: Record<string, string> = {}) => {
+  const act = async (action: "confirm" | "complete" | "cancel" | "reassign", extra: Record<string, string> = {}) => {
     setBusy(true); setError("");
     const res = await fetch(`/api/staff/orders/${o.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...extra }) });
     const data = await res.json().catch(() => ({}));
@@ -178,6 +190,7 @@ function OrderCard({ order: o, currency, onDone }: { order: StaffOrder; currency
         <div>
           <p className="font-bold text-lg leading-tight">Table {o.table}</p>
           <p className="text-xs text-slate-500">{o.customer} · {formatDistanceToNow(new Date(o.created_at), { addSuffix: true })}</p>
+          {o.servedBy && <p className={`text-xs font-semibold mt-0.5 ${o.servedById === me.id ? "text-blue-700" : "text-slate-600"}`}>{o.servedById === me.id ? "You're serving this table" : `Served by ${o.servedBy}`}</p>}
         </div>
         <div className="text-right">
           <p className="font-bold text-orange-600">{currency} {o.total.toFixed(2)}</p>
@@ -197,11 +210,28 @@ function OrderCard({ order: o, currency, onDone }: { order: StaffOrder; currency
         </p>
       )}
 
-      {open && mode === null && (
-        <div className="mt-3 flex gap-2">
+      {open && !canAct && (
+        <p className="mt-3 text-xs text-slate-500 bg-slate-50 rounded-lg px-3 py-2">{o.servedBy} is serving this table. Only they or a manager can finish it.</p>
+      )}
+      {canAct && mode === null && (
+        <div className="mt-3 flex gap-2 flex-wrap">
           {o.status === "pending" && <button disabled={busy} onClick={() => act("confirm")} className="flex-1 bg-blue-600 text-white text-sm font-semibold rounded-lg py-2.5 disabled:opacity-50">Confirm</button>}
           <button disabled={busy} onClick={() => setMode("pay")} className="flex-1 bg-green-600 text-white text-sm font-semibold rounded-lg py-2.5 disabled:opacity-50">Paid &amp; done</button>
           <button disabled={busy} onClick={() => setMode("cancel")} className="px-3 border border-red-200 text-red-600 text-sm font-semibold rounded-lg">Cancel</button>
+          {me.isManager && o.status === "confirmed" && (
+            <button disabled={busy} onClick={() => setMode("reassign")} className="px-3 border text-slate-600 text-sm font-semibold rounded-lg">Hand over</button>
+          )}
+        </div>
+      )}
+      {mode === "reassign" && (
+        <div className="mt-3">
+          <p className="text-xs font-semibold text-slate-600 mb-1.5">Who should serve this table now?</p>
+          <div className="flex flex-wrap gap-2">
+            {me.team.filter((t) => t.id !== o.servedById).map((t) => (
+              <button key={t.id} disabled={busy} onClick={() => act("reassign", { target: t.id })} className="text-xs border rounded-lg px-3 py-2 disabled:opacity-50">{t.name}</button>
+            ))}
+          </div>
+          <button onClick={() => setMode(null)} className="mt-2 text-xs text-slate-500">Back</button>
         </div>
       )}
       {mode === "pay" && (
@@ -358,6 +388,7 @@ function DishRow({ dish: d, currency, isManager, onUpdate }: { dish: MenuData["i
 interface DaySummary {
   day: string; orders: number; open: number; completed: number; revenue: number;
   by_method: Record<string, number>; cancelled: { table: string; amount: number; reason: string | null; by: string | null; at: string }[];
+  by_staff?: { name: string; confirmed: number; completed: number; cancelled: number; collected: number; by_method: Record<string, number> }[];
 }
 
 export function CashUp({ s, currency }: { s: DaySummary; currency: string }) {
@@ -378,6 +409,33 @@ export function CashUp({ s, currency }: { s: DaySummary; currency: string }) {
           </div>
         )}
         <p className="text-[11px] text-slate-400 mt-2">Count the cash drawer and compare it with the Cash line.</p>
+      </div>
+      <div className="bg-white border rounded-xl p-4">
+        <p className="text-sm font-semibold mb-2">By staff member</p>
+        {(s.by_staff ?? []).length === 0 ? <p className="text-xs text-slate-500">No staff activity yet today.</p> : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead><tr className="text-xs text-slate-500 text-left"><th className="py-1 pr-3">Name</th><th className="pr-3">Confirmed</th><th className="pr-3">Paid &amp; done</th><th className="pr-3">Cancelled</th><th className="pr-3">Collected</th></tr></thead>
+              <tbody className="divide-y">
+                {(s.by_staff ?? []).map((p) => (
+                  <tr key={p.name}>
+                    <td className="py-1.5 pr-3 font-medium">{p.name}</td>
+                    <td className="pr-3">{p.confirmed}</td>
+                    <td className="pr-3">{p.completed}</td>
+                    <td className={`pr-3 ${p.cancelled > 0 ? "text-red-600 font-semibold" : ""}`}>{p.cancelled}</td>
+                    <td className="pr-3">
+                      <span className="font-semibold">{currency} {Number(p.collected).toFixed(2)}</span>
+                      {Object.keys(p.by_method).length > 0 && (
+                        <span className="block text-[11px] text-slate-500">{Object.entries(p.by_method).map(([m, t]) => `${methodLabel(m)} ${Number(t).toFixed(2)}`).join(" · ")}</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="text-[11px] text-slate-400 mt-2">&quot;Collected&quot; is what each person marked as paid — ask them to hand over that cash and confirm the mobile money matches.</p>
       </div>
       <div className="bg-white border rounded-xl p-4">
         <p className="text-sm font-semibold mb-2">Cancelled today ({s.cancelled.length})</p>
