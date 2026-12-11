@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { sendEmail } from "@/lib/email";
 import { verifyCheckinPass } from "@/lib/checkin-pass";
 import { getLiveCombos } from "@/lib/combos";
+import { promoUsableNow, restaurantClock } from "@/lib/promo-rules";
 
 const MAX_ORDERS_PER_HOUR = 6;
 
@@ -81,23 +82,24 @@ export async function POST(req: NextRequest) {
   // Offers this customer may use (same rules as the menu): restaurant promotions for their group,
   // plus campaign offers from campaigns they actually received. Never trust the browser's choice.
   const nowIso = new Date().toISOString();
-  const [{ data: livePromos }, { data: received }] = await Promise.all([
+  const [{ data: livePromos }, { data: received }, { data: usedPromos }] = await Promise.all([
     supabaseAdmin
       .from("menu_promotions")
-      .select("id, expires_at, starts_at, eligible_segment, campaign_id, discount_type, discount_value, applicable_items")
+      .select("id, expires_at, starts_at, eligible_segment, campaign_id, discount_type, discount_value, applicable_items, kind, days_of_week, start_time, end_time, one_per_customer")
       .eq("restaurant_id", restaurant.id)
       .eq("is_active", true),
     supabaseAdmin
       .from("campaign_logs").select("campaign_id")
       .eq("customer_id", customer.id).eq("restaurant_id", restaurant.id).neq("status", "failed"),
+    supabaseAdmin.from("order_promo_uses").select("promotion_id").eq("customer_id", customer.id),
   ]);
-  const receivedCampaigns = new Set((received ?? []).map((r: any) => r.campaign_id));
-  const usablePromos = (livePromos ?? []).filter((p: any) => {
-    if (p.expires_at && p.expires_at <= nowIso) return false;
-    if (p.starts_at && p.starts_at > nowIso) return false;
-    if (p.campaign_id) return receivedCampaigns.has(p.campaign_id);
-    return !p.eligible_segment || p.eligible_segment === "all" || p.eligible_segment === customer.segment;
-  });
+  const receivedCampaigns = new Set((received ?? []).map((r: any) => r.campaign_id as string));
+  const tzForPromos = (restaurant as any).timezone || (restaurant.country === "UG" ? "Africa/Kampala" : "Africa/Lusaka");
+  // Same rules as the menu: dates, happy-hour hours, flash sale one-use, campaign recipients, customer group
+  const usablePromos = (livePromos ?? []).filter((p: any) => promoUsableNow(p, {
+    nowIso, clock: restaurantClock(tzForPromos), segment: customer.segment ?? "new", receivedCampaigns,
+    usedPromoIds: new Set((usedPromos ?? []).map((u: any) => u.promotion_id as string)),
+  }));
   const bestPrice = (price: number, itemId: string): { price: number; promoId: string | null } => {
     let out = { price, promoId: null as string | null };
     for (const p of usablePromos as any[]) {
@@ -213,6 +215,12 @@ export async function POST(req: NextRequest) {
   await supabaseAdmin.from("order_items").insert(
     lineItems.map((li) => ({ ...li, order_id: order.id }))
   );
+  // Remember every offer used on this order (flash sales are one order per customer)
+  if (savingsByPromo.size) {
+    await supabaseAdmin.from("order_promo_uses").insert(
+      Array.from(savingsByPromo.keys()).map((promotion_id) => ({ order_id: order.id, promotion_id, customer_id: customer.id }))
+    );
+  }
 
   // In-app notification
   const itemsSummary = lineItems.map((li) => `${li.item_name} ×${li.quantity}`).join(", ");

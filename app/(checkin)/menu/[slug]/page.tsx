@@ -7,6 +7,7 @@ import { MenuView } from "@/components/checkin/menu-view";
 import type { MenuCategory, MenuItem, MenuPromotion } from "@/types/database";
 import { getLiveCombos } from "@/lib/combos";
 import { occasionEmoji } from "@/lib/occasions";
+import { promoUsableNow, restaurantClock } from "@/lib/promo-rules";
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -74,27 +75,36 @@ export default async function MenuPage({ params, searchParams }: Props) {
     .neq("status", "failed");
   const receivedCampaigns = new Set((received ?? []).map((r: any) => r.campaign_id));
 
-  // Only send promotions that are live AND meant for this customer
+  // Only send promotions that are live AND meant for this customer (same rules as the order API)
   const now = new Date().toISOString();
-  const activePromos = (promotions ?? []).filter((p: MenuPromotion) => {
-    if (p.expires_at && p.expires_at <= now) return false;
-    if ((p as any).starts_at && (p as any).starts_at > now) return false;   // scheduled / seasonal: not started yet
-    if ((p as any).campaign_id) return receivedCampaigns.has((p as any).campaign_id);
-    const seg = (p as any).eligible_segment;
-    return !seg || seg === "all" || seg === customerSegment;
-  });
-
   const tz = restaurant.timezone || (restaurant.country === "UG" ? "Africa/Kampala" : "Africa/Lusaka");
+  const { data: used } = await supabaseAdmin.from("order_promo_uses").select("promotion_id").eq("customer_id", customer.id);
+  const ctx = {
+    nowIso: now, clock: restaurantClock(tz), segment: customerSegment, receivedCampaigns,
+    usedPromoIds: new Set((used ?? []).map((u: any) => u.promotion_id as string)),
+  };
+  const activePromos = (promotions ?? []).filter((p: any) => promoUsableNow(p, ctx));
+
   const combos = await getLiveCombos(supabaseAdmin, restaurant.id, tz);
   // Holiday / seasonal offers get a banner at the top of the menu
   const seasonal = activePromos
     .filter((p: any) => p.occasion)
     .map((p: any) => ({ id: p.id, title: p.title as string, emoji: occasionEmoji(p.occasion), until: p.expires_at as string | null }));
+  // Happy hour / flash sale banners (flash sale shows a countdown)
+  const timed = activePromos
+    .filter((p: any) => p.kind === "happy_hour" || p.kind === "flash_sale")
+    .map((p: any) => ({
+      id: p.id, kind: p.kind as "happy_hour" | "flash_sale", title: p.title as string,
+      endsAt: p.kind === "flash_sale" ? (p.expires_at as string | null) : null,
+      untilTime: p.kind === "happy_hour" ? (p.end_time as string | null)?.slice(0, 5) ?? null : null,
+      onePerCustomer: !!p.one_per_customer,
+    }));
 
   return (
     <MenuView
       combos={combos}
       seasonal={seasonal}
+      timed={timed}
       currency={currencyFor(restaurant.country)}
       restaurantName={restaurant.name}
       logoUrl={restaurant.logo_url}

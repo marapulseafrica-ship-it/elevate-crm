@@ -1,0 +1,1 @@
+-- Applied via migration happy_hour_flash_custom_campaigns: campaign types happy_hour/flash_sale/custom; menu_promotions kind/days/hours/one_per_customer; order_promo_uses; enforce_campaign_plan_features (insert+update); get_campaign_audience_v2 (custom filter); get_custom_reach.

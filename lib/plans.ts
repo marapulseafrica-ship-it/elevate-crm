@@ -93,6 +93,7 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
       "2-week AI summary with win-back button",
     ],
     notIncluded: [
+      "Happy Hour, Flash Sale & Custom campaigns",
       "Birthday, lost-customer & top-referrer campaigns",
       "Priority support",
     ],
@@ -112,6 +113,9 @@ export const PLANS: Record<PlanTier, PlanConfig> = {
       "6 campaigns per month",
       "Everything in Pro",
       "Unlimited combo deals",
+      "Happy Hour campaigns (discounts at set hours)",
+      "Flash Sale campaigns (countdown, one order per customer)",
+      "Custom campaigns & custom customer groups",
       "Birthday campaigns & birthday-month targeting",
       "Target lost customers (90+ days) & top referrers",
       "Priority support (WhatsApp, same day)",

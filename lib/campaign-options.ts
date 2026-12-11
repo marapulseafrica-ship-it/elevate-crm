@@ -15,6 +15,7 @@ export const CAMPAIGN_AUDIENCES: { id: string; label: string; minPlan: PlanTier;
   { id: "inactive_90d",        label: "Lost (90+ days)",        minPlan: "premium", hint: "Away 3+ months · best offer" },
   { id: "birthday_this_month", label: "Birthdays this month",   minPlan: "premium", hint: "Customers with a birthday this month" },
   { id: "referrers",           label: "Top referrers",          minPlan: "premium", hint: "Brought friends before" },
+  { id: "custom",              label: "Custom group",           minPlan: "premium", hint: "Your own rules: visits & days away" },
 ];
 
 export const CAMPAIGN_TYPES: { id: string; label: string; minPlan: PlanTier; suggestion: string }[] = [
@@ -24,6 +25,9 @@ export const CAMPAIGN_TYPES: { id: string; label: string; minPlan: PlanTier; sug
   { id: "loyalty_reward", label: "Reward Loyal Customers", minPlan: "pro",     suggestion: "Thank you for being one of our regulars! Your next meal comes with a free drink on us." },
   { id: "referral",       label: "Bring a Friend",         minPlan: "pro",     suggestion: "Bring a friend this week and you both get 10% off your meal." },
   { id: "seasonal",       label: "Holiday & Seasonal",     minPlan: "pro",     suggestion: "Celebrate the holiday with us! Enjoy our special festive offer this week — book your table now." },
+  { id: "happy_hour",     label: "Happy Hour",             minPlan: "premium", suggestion: "Happy hour is on! 20% off selected meals and drinks from 15:00 to 17:00, Monday to Friday. See you soon!" },
+  { id: "flash_sale",     label: "Flash Sale",             minPlan: "premium", suggestion: "⚡ Flash sale! 25% off selected meals for the next 3 hours only. Order now before it ends!" },
+  { id: "custom",         label: "Custom Campaign",        minPlan: "premium", suggestion: "" },
   { id: "birthday",       label: "Birthday Treat",         minPlan: "premium", suggestion: "Happy birthday from all of us! Celebrate with us this month and get a free dessert." },
 ];
 

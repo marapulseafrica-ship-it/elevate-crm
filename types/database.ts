@@ -9,7 +9,8 @@ export type AudienceSegment =
 
 export type CampaignType =
   | "win_back" | "promotion" | "loyalty_reward"
-  | "welcome" | "birthday" | "referral" | "general" | "seasonal";
+  | "welcome" | "birthday" | "referral" | "general" | "seasonal"
+  | "happy_hour" | "flash_sale" | "custom";
 
 export type CampaignStatus =
   | "draft" | "scheduled" | "sending"

@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/client";
-import { Users, Heart, UserPlus, Flame, Send, Star, Clock, Calendar, CheckCircle2, AlertCircle, Lock, Repeat, Moon, Cake, Share2, Megaphone, Gift, Hand } from "lucide-react";
+import { Users, Heart, UserPlus, Flame, Send, Star, Clock, Calendar, CheckCircle2, AlertCircle, Lock, Repeat, Moon, Cake, Share2, Megaphone, Gift, Hand, Zap, Wand2, SlidersHorizontal } from "lucide-react";
 import { CAMPAIGN_AUDIENCES, CAMPAIGN_TYPES, audienceAllowed, typeAllowed, planLabel } from "@/lib/campaign-options";
 import type { MessageTemplate, AudienceSegment, CampaignType } from "@/types/database";
 
@@ -31,7 +31,7 @@ type Channel = "whatsapp" | "email" | "both";
 
 const AUD_ICON: Record<string, any> = {
   all: Users, inactive_30d: Moon, loyal: Heart, new: UserPlus, returning: Repeat,
-  inactive_60d: Moon, inactive_90d: Moon, birthday_this_month: Cake, referrers: Share2,
+  inactive_60d: Moon, inactive_90d: Moon, birthday_this_month: Cake, referrers: Share2, custom: SlidersHorizontal,
 };
 const AUD_COLOR: Record<string, string> = {
   all: "bg-blue-100 text-blue-700", inactive_30d: "bg-orange-100 text-orange-700", loyal: "bg-emerald-100 text-emerald-700",
@@ -39,7 +39,7 @@ const AUD_COLOR: Record<string, string> = {
   inactive_90d: "bg-red-100 text-red-700", birthday_this_month: "bg-pink-100 text-pink-700", referrers: "bg-purple-100 text-purple-700",
 };
 const TYPE_ICON: Record<string, any> = {
-  win_back: Flame, promotion: Send, general: Megaphone, loyalty_reward: Star, welcome: Hand, referral: Share2, birthday: Gift, seasonal: Calendar,
+  win_back: Flame, promotion: Send, general: Megaphone, loyalty_reward: Star, welcome: Hand, referral: Share2, birthday: Gift, seasonal: Calendar, happy_hour: Clock, flash_sale: Zap, custom: Wand2,
 };
 
 function localDatetimeToISO(local: string): string {
@@ -68,6 +68,14 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
   const [channel, setChannel]                   = useState<Channel>("whatsapp");
   const [emailSubject, setEmailSubject]         = useState("");
   const [offer, setOffer]                       = useState<CampaignOfferValue>(EMPTY_OFFER);
+
+  // Happy hour (days + hours), flash sale (hours), custom group (filters) — Premium
+  const [happyDays, setHappyDays]   = useState<number[]>([1, 2, 3, 4, 5]);
+  const [happyStart, setHappyStart] = useState("15:00");
+  const [happyEnd, setHappyEnd]     = useState("17:00");
+  const [flashHours, setFlashHours] = useState<number>(3);
+  const [customFilter, setCustomFilter] = useState({ min_visits: "", max_visits: "", min_days_away: "", max_days_away: "" });
+  const [customReach, setCustomReach]   = useState<{ whatsapp: number; email: number } | null>(null);
 
   // duration (required)
   const [durationDays, setDurationDays]         = useState<number>(30);
@@ -109,8 +117,27 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
 
   const previewMessage = `Hi John, here's a message from ${restaurantName}: ${messageBody.trim()} Reply STOP to stop receiving offers.`;
 
+  const isHappy = selectedType === "happy_hour";
+  const isFlash = selectedType === "flash_sale";
+  const filterJson = () => Object.fromEntries(Object.entries(customFilter).filter(([, v]) => v !== "").map(([k, v]) => [k, Number(v)]));
+
+  // Live count for the Custom group
+  useEffect(() => {
+    if (selectedAudience !== ("custom" as AudienceSegment)) return;
+    const t = setTimeout(async () => {
+      const { data } = await createClient().rpc("get_custom_reach", { p_restaurant_id: restaurantId, p_filter: filterJson() });
+      setCustomReach((data as any) ?? { whatsapp: 0, email: 0 });
+    }, 400);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [customFilter, selectedAudience]);
+
   // How many customers this reaches on the chosen channel(s)
   const reachFor = (seg: string, ch: Channel) => {
+    if (seg === "custom") {
+      if (!customReach) return 0;
+      return ch === "whatsapp" ? customReach.whatsapp : ch === "email" ? customReach.email : customReach.whatsapp + customReach.email;
+    }
     if (!reach) return segmentCounts[seg] || 0;
     const wa = reach.whatsapp?.[seg] ?? 0, em = reach.email?.[seg] ?? 0;
     return ch === "whatsapp" ? wa : ch === "email" ? em : wa + em;
@@ -148,6 +175,14 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
       showToast("error", "Add an email subject line.");
       return;
     }
+    if ((isHappy || isFlash) && !offer.enabled) {
+      showToast("error", `A ${isHappy ? "Happy Hour" : "Flash Sale"} needs a discount: tick "Add a menu offer" and pick the dishes.`);
+      return;
+    }
+    if (isHappy && (happyDays.length === 0 || !happyStart || !happyEnd || happyStart >= happyEnd)) {
+      showToast("error", "Pick the happy hour days and a start time before the end time.");
+      return;
+    }
     if (!offerIsValid(offer)) {
       showToast("error", "Please finish the menu offer: set a discount and pick dishes (or untick it).");
       return;
@@ -160,7 +195,9 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
       : localDatetimeToISO(scheduledAt);
 
     let campaignEndsAt: string;
-    if (useCustomDuration && customEndsAt) {
+    if (isFlash) {
+      campaignEndsAt = new Date(new Date(sendTime).getTime() + flashHours * 3600 * 1000).toISOString();
+    } else if (useCustomDuration && customEndsAt) {
       campaignEndsAt = localDatetimeToISO(customEndsAt);
     } else {
       const d = new Date(sendTime);
@@ -179,6 +216,7 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
       channel,
       email_subject:    usesEmail ? emailSubject.trim() : null,
       audience_count:   audienceCount,
+      custom_filter:    selectedAudience === ("custom" as AudienceSegment) ? filterJson() : null,
       status:           "scheduled",
       scheduled_at:     sendTime,
       ends_at:          campaignEndsAt,
@@ -197,7 +235,10 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
       body: JSON.stringify({
         campaignId: inserted[0].id,
         offer: offer.enabled
-          ? { type: offer.type, value: Number(offer.value), wholeMenu: offer.wholeMenu, itemIds: offer.itemIds }
+          ? {
+              type: offer.type, value: Number(offer.value), wholeMenu: offer.wholeMenu, itemIds: offer.itemIds,
+              ...(isHappy ? { schedule: { days: happyDays, start: happyStart, end: happyEnd } } : {}),
+            }
           : null,
       }),
     });
@@ -306,6 +347,27 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
           </div>
         </div>
 
+        {selectedAudience === ("custom" as AudienceSegment) && (
+          <div className="-mt-3 mb-6 rounded-lg border bg-slate-50 p-3">
+            <p className="text-xs font-semibold text-slate-600 mb-2">Custom group — set your own rules</p>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <label className="text-slate-500">Visits from
+                <Input type="number" min={0} value={customFilter.min_visits} onChange={(e) => setCustomFilter({ ...customFilter, min_visits: e.target.value })} className="mt-1 h-8" placeholder="any" />
+              </label>
+              <label className="text-slate-500">Visits up to
+                <Input type="number" min={0} value={customFilter.max_visits} onChange={(e) => setCustomFilter({ ...customFilter, max_visits: e.target.value })} className="mt-1 h-8" placeholder="any" />
+              </label>
+              <label className="text-slate-500">Last visit at least (days ago)
+                <Input type="number" min={0} value={customFilter.min_days_away} onChange={(e) => setCustomFilter({ ...customFilter, min_days_away: e.target.value })} className="mt-1 h-8" placeholder="any" />
+              </label>
+              <label className="text-slate-500">Last visit at most (days ago)
+                <Input type="number" min={0} value={customFilter.max_days_away} onChange={(e) => setCustomFilter({ ...customFilter, max_days_away: e.target.value })} className="mt-1 h-8" placeholder="any" />
+              </label>
+            </div>
+            <p className="text-xs text-slate-600 mt-2">Matches <b>{reachFor("custom", channel)}</b> customers on {channel === "both" ? "WhatsApp + email" : channel}.</p>
+          </div>
+        )}
+
         {/* Step 2 — Campaign Type */}
         <div className="mb-6">
           <div className="flex items-center gap-2 mb-3">
@@ -324,6 +386,7 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
                   onClick={() => {
                     if (!allowed) { showToast("error", `"${type.label}" is available on the ${planLabel(type.minPlan)} plan. Upgrade in Billing.`); return; }
                     setSelectedType(type.id as CampaignType); setSelectedTemplateId(""); setMessageBody(type.suggestion);
+                    if (type.id === "happy_hour" || type.id === "flash_sale") setOffer((o) => ({ ...o, enabled: true }));
                   }}
                   className={`p-3 rounded-lg border-2 flex items-center gap-2 transition-all ${
                     isSelected ? "border-primary bg-primary/5" : "border-slate-200 hover:border-slate-300"
@@ -409,15 +472,46 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
         {/* Menu offer (optional) — tied to Step 3's message */}
         <div className="mb-6">
           <CampaignOffer message={messageBody} items={menuItems} currency={currency} value={offer} onChange={setOffer} />
+          {isHappy && (
+            <div className="mt-3 rounded-lg border border-violet-200 bg-violet-50 p-3">
+              <p className="text-sm font-semibold text-violet-800 mb-2">🍹 Happy hour times</p>
+              <div className="flex gap-1 mb-2">
+                {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d, i) => (
+                  <button key={d} type="button" onClick={() => setHappyDays(happyDays.includes(i) ? happyDays.filter((x) => x !== i) : [...happyDays, i].sort())}
+                    className={`flex-1 text-xs py-1.5 rounded border ${happyDays.includes(i) ? "bg-violet-600 border-violet-600 text-white" : "bg-white text-slate-600"}`}>{d}</button>
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <Input type="time" value={happyStart} onChange={(e) => setHappyStart(e.target.value)} className="w-28 h-8" />
+                <span className="text-slate-400">to</span>
+                <Input type="time" value={happyEnd} onChange={(e) => setHappyEnd(e.target.value)} className="w-28 h-8" />
+              </div>
+              <p className="text-[11px] text-violet-700 mt-2">The discount only works during these hours (restaurant time), every chosen day until the campaign ends. Tip: pick your quietest hours.</p>
+            </div>
+          )}
+          {isFlash && (
+            <p className="mt-3 text-[11px] text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">⚡ Flash sale: shows a countdown on the menu and each customer can use it on one order only.</p>
+          )}
         </div>
 
         {/* Step 4 — Campaign Duration (required) */}
         <div className="mb-6">
           <div className="flex items-center gap-2 mb-3">
             <span className="w-5 h-5 rounded-full bg-primary text-white text-xs flex items-center justify-center font-medium">4</span>
-            <span className="font-medium">Campaign Duration</span>
-            <span className="text-xs text-slate-400">How long should this campaign track returning customers?</span>
+            <span className="font-medium">{isFlash ? "Flash Sale Length" : "Campaign Duration"}</span>
+            <span className="text-xs text-slate-400">{isFlash ? "How long the sale lasts after sending" : "How long should this campaign track returning customers?"}</span>
           </div>
+
+          {isFlash ? (
+            <div className="flex flex-wrap gap-2">
+              {[1, 2, 3, 6, 12, 24].map((h) => (
+                <button key={h} type="button" onClick={() => setFlashHours(h)}
+                  className={`px-3 py-1.5 rounded-lg border text-sm font-medium ${flashHours === h ? "border-red-500 bg-red-50 text-red-700" : "border-slate-200 text-slate-600"}`}>
+                  {h} hour{h > 1 ? "s" : ""}
+                </button>
+              ))}
+            </div>
+          ) : (<>
 
           <div className="flex flex-wrap gap-2 mb-3">
             {DURATION_PRESETS.map((p) => (
@@ -466,6 +560,7 @@ export function CampaignBuilder({ restaurantId, restaurantName, templates, segme
               Campaign runs for <span className="font-medium text-slate-600">{durationDays} days</span> from send time — returns within this window are counted as campaign-driven.
             </p>
           )}
+          </>)}
         </div>
 
         {/* Step 5 — Schedule send time (optional) */}

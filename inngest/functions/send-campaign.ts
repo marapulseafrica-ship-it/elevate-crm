@@ -223,14 +223,16 @@ export const sendCampaign = inngest.createFunction(
 
     // 3. Who receives it on each channel
     const customers = useWhatsApp ? await step.run("get-customers", async () => {
-      const { data } = await supabaseAdmin.rpc("get_campaign_audience", {
+      const { data } = await supabaseAdmin.rpc("get_campaign_audience_v2", {
         p_restaurant_id: campaign.restaurant_id, p_segment: campaign.audience_segment, p_channel: "whatsapp",
+        p_filter: campaign.custom_filter ?? null,
       });
       return (data ?? []) as Customer[];
     }) : [];
     const emailCustomers = useEmail ? await step.run("get-email-customers", async () => {
-      const { data } = await supabaseAdmin.rpc("get_campaign_audience", {
+      const { data } = await supabaseAdmin.rpc("get_campaign_audience_v2", {
         p_restaurant_id: campaign.restaurant_id, p_segment: campaign.audience_segment, p_channel: "email",
+        p_filter: campaign.custom_filter ?? null,
       });
       return (data ?? []) as Customer[];
     }) : [];

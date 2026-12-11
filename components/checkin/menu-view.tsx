@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import type { MenuCategory, MenuItem, MenuPromotion } from "@/types/database";
 import type { LiveCombo } from "@/lib/combos";
 import { ShoppingCart, Plus, Minus, Trash2, CheckCircle, UtensilsCrossed, Star, ExternalLink, X } from "lucide-react";
@@ -29,6 +29,17 @@ interface Props {
   optinLink?: string | null;
   combos?: LiveCombo[];
   seasonal?: { id: string; title: string; emoji: string; until: string | null }[];
+  timed?: { id: string; kind: "happy_hour" | "flash_sale"; title: string; endsAt: string | null; untilTime: string | null; onePerCustomer: boolean }[];
+}
+
+// Live "ends in 1:23:45" for flash sales
+function Countdown({ endsAt }: { endsAt: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  const ms = Math.max(0, new Date(endsAt).getTime() - now);
+  if (ms === 0) return <span>ended — refresh the menu</span>;
+  const h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000), sec = Math.floor((ms % 60000) / 1000);
+  return <span className="font-mono">{h}:{String(m).padStart(2, "0")}:{String(sec).padStart(2, "0")}</span>;
 }
 
 const COMBO_EMOJI: Record<string, string> = { combo: "🍔", couple: "❤️", family: "👨‍👩‍👧‍👦", lunch: "🕛" };
@@ -124,7 +135,7 @@ function WhatsAppOptinBanner({ link, restaurantName, onDismiss }: { link: string
   );
 }
 
-export function MenuView({ currency = "ZMW", restaurantName, logoUrl, slug, restaurantId, googleReviewUrl, customerName, phone, categories, items, promotions, customerSegment, pass, optinLink = null, combos = [], seasonal = [] }: Props) {
+export function MenuView({ currency = "ZMW", restaurantName, logoUrl, slug, restaurantId, googleReviewUrl, customerName, phone, categories, items, promotions, customerSegment, pass, optinLink = null, combos = [], seasonal = [], timed = [] }: Props) {
   const [optinDismissed, setOptinDismissed] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [activeCategory, setActiveCategory] = useState<string>(categories[0]?.id ?? "all");
@@ -484,6 +495,20 @@ export function MenuView({ currency = "ZMW", restaurantName, logoUrl, slug, rest
       {optinLink && !optinDismissed && (
         <WhatsAppOptinBanner link={optinLink} restaurantName={restaurantName} onDismiss={() => setOptinDismissed(true)} />
       )}
+
+      {/* Flash sale & happy hour */}
+      {timed.map((t) => (
+        <div key={t.id} className={`${t.kind === "flash_sale" ? "bg-gradient-to-r from-red-600 to-rose-500" : "bg-gradient-to-r from-violet-600 to-fuchsia-500"} text-white px-4 py-2.5`}>
+          <p className="text-sm font-semibold">
+            {t.kind === "flash_sale" ? "⚡ Flash sale: " : "🍹 Happy hour: "}{t.title}
+          </p>
+          <p className="text-[11px] opacity-95">
+            {t.kind === "flash_sale" && t.endsAt ? <>Ends in <Countdown endsAt={t.endsAt} /> · </> : null}
+            {t.kind === "happy_hour" && t.untilTime ? <>Until {t.untilTime} today · </> : null}
+            Prices below already include it{t.onePerCustomer ? " · one order per customer" : ""}
+          </p>
+        </div>
+      ))}
 
       {/* Holiday / seasonal banner */}
       {seasonal.length > 0 && (
