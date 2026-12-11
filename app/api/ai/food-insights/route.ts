@@ -6,49 +6,61 @@ import { getCurrentRestaurant } from "@/lib/queries/restaurant";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! });
 
-export async function POST(req: NextRequest) {
+interface Perf {
+  item_id: string; item_name: string; category: string | null; price: number;
+  total_quantity: number; total_revenue: number; order_count: number; last7_quantity: number;
+}
+
+export async function POST(_req: NextRequest) {
   try {
     const restaurant = await getCurrentRestaurant();
-    const currency = currencyFor(restaurant?.country);
     if (!restaurant) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const currency = currencyFor(restaurant.country);
 
-    const supabase = createClient();
-    const { data: stats } = await supabase.rpc("get_item_sales_stats", {
-      p_restaurant_id: restaurant.id,
-      p_days: 30,
-    });
+    const { data, error } = await createClient().rpc("get_menu_item_performance", { p_restaurant_id: restaurant.id, p_days: 30 });
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    const items = ((data ?? []) as Perf[]).map((i) => ({ ...i, total_quantity: Number(i.total_quantity), last7_quantity: Number(i.last7_quantity), total_revenue: Number(i.total_revenue), price: Number(i.price) }));
+    const sold = items.filter((i) => i.total_quantity > 0);
+    const totalOrders = sold.reduce((t, i) => t + Number(i.order_count), 0);
 
-    if (!stats?.length) {
-      return NextResponse.json({ recommendations: "No sales data available yet. Start taking orders to see AI insights.", top: [], slow: [], restock: [] });
+    if (sold.length === 0) {
+      return NextResponse.json({
+        recommendations: "No completed orders in the last 30 days yet. Once customers order from your QR menu (and you mark orders as completed), insights will appear here.",
+        top: [], slow: [], unsold: items.slice(0, 10).map((i) => i.item_name), sellingFast: [], totalDishes: items.length, sampleOrders: 0,
+      });
     }
 
-    const items = stats as { item_name: string; total_quantity: number; total_revenue: number; order_count: number }[];
-    const top5 = items.slice(0, 5);
-    const slow5 = items.slice(-5).reverse();
+    const top5 = sold.slice(0, 5);
+    const unsold = items.filter((i) => i.total_quantity === 0);
+    const slow5 = sold.slice(-5).reverse().filter((i) => !top5.some((t) => t.item_id === i.item_id));
+    // "Selling fast": top sellers whose last 7 days are at or above their 30-day weekly pace
+    const sellingFast = top5.filter((i) => i.last7_quantity > 0 && i.last7_quantity >= (i.total_quantity / 30) * 7).map((i) => i.item_name);
 
-    // Items with high velocity (>= 80% of top item's volume) are restock alerts
-    const maxQty = top5[0]?.total_quantity ?? 0;
-    const restock = top5.filter((i) => i.total_quantity >= maxQty * 0.6).map((i) => i.item_name);
-
-    const prompt = `You are a restaurant business advisor. Based on the last 30 days of sales data:
+    const line = (i: Perf) => `${i.item_name}${i.category ? ` (${i.category})` : ""}, ${currency} ${i.price} — ${i.total_quantity} sold, ${currency} ${Number(i.total_revenue).toFixed(0)}`;
+    const prompt = `You are a practical restaurant advisor in ${restaurant.country === "UG" ? "Uganda" : "Zambia"}. Data from the restaurant's QR-menu orders, last 30 days (${totalOrders} orders, ${items.length} dishes on the menu):
 
 TOP SELLERS:
-${top5.map((i, n) => `${n + 1}. ${i.item_name} — ${i.total_quantity} sold, ${currency} ${Number(i.total_revenue).toFixed(2)} revenue`).join("\n")}
+${top5.map(line).join("\n")}
 
-SLOWEST ITEMS:
-${slow5.map((i, n) => `${n + 1}. ${i.item_name} — ${i.total_quantity} sold`).join("\n")}
+LOWEST SELLERS (sold at least once):
+${slow5.length ? slow5.map(line).join("\n") : "none"}
 
-Give 3 concise, practical action recommendations in plain bullet points (• format). Focus on: upselling top sellers, reviving slow items, and one operational tip. Keep each bullet under 25 words. No intro sentence.`;
+NEVER ORDERED IN 30 DAYS (${unsold.length} dishes):
+${unsold.slice(0, 12).map((i) => `${i.item_name}${i.category ? ` (${i.category})` : ""}, ${currency} ${i.price}`).join("\n") || "none"}
+
+Give exactly 3 specific actions as bullet points (•), each under 30 words, naming the dishes: 1) how to sell more of a top seller (e.g. combo/upsell), 2) what to do with the never-ordered dishes (promote with a campaign offer, reprice, or remove), 3) one menu tip using the prices. ${totalOrders < 20 ? "Mention briefly that the data is still small." : ""} No intro.`;
 
     const message = await anthropic.messages.create({
       model: "claude-haiku-4-5-20251001",
-      max_tokens: 256,
+      max_tokens: 320,
       messages: [{ role: "user", content: prompt }],
     });
-
     const recommendations = (message.content[0] as any).text ?? "";
 
-    return NextResponse.json({ recommendations, top: top5, slow: slow5, restock });
+    return NextResponse.json({
+      recommendations, top: top5, slow: slow5, unsold: unsold.map((i) => i.item_name), sellingFast,
+      totalDishes: items.length, sampleOrders: totalOrders,
+    });
   } catch (e: any) {
     return NextResponse.json({ error: e.message ?? "Internal error" }, { status: 500 });
   }

@@ -9,6 +9,7 @@ export function friendlyDbError(message?: string | null): string {
   const m = message ?? "";
   if (m.includes("CAMPAIGN_LIMIT_REACHED")) return "You've used all the campaigns in your plan for this month. Upgrade in Billing to send more.";
   if (m.includes("CUSTOMER_LIMIT_REACHED")) return "You've reached your plan's customer limit. Upgrade in Billing to add more.";
+  if (m.includes("MENU_LIMIT_REACHED")) return "Your plan allows 25 dishes. Upgrade to Basic in Billing for an unlimited menu.";
   if (m.includes("SUBSCRIPTION_EXPIRED")) return "Your subscription has expired. Renew in Billing to send campaigns.";
   return m || "Something went wrong. Please try again.";
 }

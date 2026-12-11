@@ -17,9 +17,11 @@ interface Props {
   initialPromotions: MenuPromotion[];
   pendingOrders: number;
   canAccessAi?: boolean;
+  canAccessPromotions?: boolean;
+  menuLimit?: number | null;
 }
 
-export function MenuPageTabs({ currency = "ZMW", restaurantId, initialCategories, initialItems, initialPromotions, pendingOrders, canAccessAi = true }: Props) {
+export function MenuPageTabs({ currency = "ZMW", restaurantId, initialCategories, initialItems, initialPromotions, pendingOrders, canAccessAi = true, canAccessPromotions = true, menuLimit = null }: Props) {
   const [tab, setTab] = useState<"items" | "orders" | "promotions" | "feedback" | "ai">("items");
   const [pendingCount, setPendingCount] = useState(pendingOrders);
 
@@ -58,11 +60,14 @@ export function MenuPageTabs({ currency = "ZMW", restaurantId, initialCategories
           restaurantId={restaurantId}
           initialCategories={initialCategories}
           initialItems={initialItems}
+          menuLimit={menuLimit}
         />
       )}
       {tab === "orders" && <OrdersTab currency={currency} restaurantId={restaurantId} onPendingCountChange={setPendingCount} />}
       {tab === "promotions" && (
-        <PromotionsTab currency={currency} restaurantId={restaurantId} initialPromotions={initialPromotions} initialMenuItems={initialItems} />
+        canAccessPromotions
+          ? <PromotionsTab currency={currency} restaurantId={restaurantId} initialPromotions={initialPromotions} initialMenuItems={initialItems} />
+          : <LockedFeature feature="Menu Promotions" requiredPlan="Basic" />
       )}
       {tab === "feedback" && <FeedbackTab restaurantId={restaurantId} />}
       {tab === "ai" && (

@@ -2,7 +2,7 @@ import { currencyFor } from "@/lib/countries";
 import { Header } from "@/components/dashboard/header";
 import { getCurrentRestaurant } from "@/lib/queries/restaurant";
 import { createClient } from "@/lib/supabase/server";
-import { canAccess, isSuperAdmin, type PlanTier } from "@/lib/plans";
+import { canAccess, isSuperAdmin, getPlanLimits, type PlanTier } from "@/lib/plans";
 import { LockedFeature } from "@/components/billing/locked-feature";
 import { getMenuCategories, getMenuItems, getMenuPromotions, getOrders } from "@/lib/queries/menu";
 import { MenuPageTabs } from "@/components/menu/menu-page-tabs";
@@ -42,6 +42,8 @@ export default async function MenuPage() {
 
   const pendingOrders = orders.filter((o) => o.status === "pending").length;
   const canAccessAi = superAdmin || canAccess(tier, "ai_insights");
+  const canAccessPromotions = superAdmin || canAccess(tier, "menu_promotions");
+  const menuLimit = superAdmin ? Infinity : getPlanLimits(tier).menuItems;
 
   return (
     <>
@@ -62,6 +64,8 @@ export default async function MenuPage() {
           initialPromotions={promotions}
           pendingOrders={pendingOrders}
           canAccessAi={canAccessAi}
+          canAccessPromotions={canAccessPromotions}
+          menuLimit={Number.isFinite(menuLimit) ? menuLimit : null}
         />
       </div>
     </>

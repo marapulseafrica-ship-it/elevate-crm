@@ -1,47 +1,68 @@
-import { currencyFor } from "@/lib/countries";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import Anthropic from "@anthropic-ai/sdk";
 import { getCurrentRestaurant } from "@/lib/queries/restaurant";
 
-const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! });
-
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MIN_EVENTS = 30;
 
-export async function POST(req: NextRequest) {
+type Cell = { d: number; h: number; n: number };
+const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
+
+// Best time to send a campaign, from this restaurant's own check-ins, orders and message reads.
+// Rule: send 1–3 hours BEFORE the busiest time (when people decide where to eat),
+// at the hour customers most often read messages if we have enough read data.
+export async function POST(_req: NextRequest) {
   try {
     const restaurant = await getCurrentRestaurant();
-    const currency = currencyFor(restaurant?.country);
     if (!restaurant) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const supabase = createClient();
-    const { data: patterns } = await supabase.rpc("get_order_patterns", {
-      p_restaurant_id: restaurant.id,
-    });
+    const { data, error } = await createClient().rpc("get_campaign_timing_data", { p_restaurant_id: restaurant.id });
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    const t = (data ?? {}) as { tz: string; checkins: number; orders: number; busy: Cell[]; reads: Cell[] };
+    const busy = (t.busy ?? []).map((c) => ({ d: +c.d, h: +c.h, n: +c.n }));
+    const reads = (t.reads ?? []).map((c) => ({ d: +c.d, h: +c.h, n: +c.n }));
+    const events = busy.reduce((s, c) => s + c.n, 0);
+    const readTotal = reads.reduce((s, c) => s + c.n, 0);
+    const tzLabel = t.tz === "Africa/Kampala" ? "Kampala time" : "Lusaka time";
 
-    if (!patterns?.length) {
-      return NextResponse.json({ recommendation: "Not enough order data yet. Once you have completed orders, AI will analyse peak times to suggest the best campaign schedule." });
+    const dayTotals = DAYS.map((_, d) => busy.filter((c) => c.d === d).reduce((s, c) => s + c.n, 0));
+
+    if (events < MIN_EVENTS) {
+      return NextResponse.json({
+        ready: false, dayTotals,
+        basis: { checkins: t.checkins, orders: t.orders, reads: readTotal },
+        message: `Not enough data yet — ${events} of ${MIN_EVENTS} check-ins/orders needed. Until then, a good default is to send around 10:00–11:00 for lunch or 15:00–16:00 for dinner, a day before your busiest day.`,
+      });
     }
 
-    const top = (patterns as { hour_of_day: number; day_of_week: number; order_count: number; total_revenue: number }[])
-      .slice(0, 8)
-      .map((p) => `${DAYS[p.day_of_week]} ${p.hour_of_day}:00 — ${p.order_count} orders, ${currency} ${Number(p.total_revenue).toFixed(0)} revenue`)
-      .join("\n");
+    const readsByHour = Array.from({ length: 24 }, (_, h) => reads.filter((c) => c.h === h).reduce((s, c) => s + c.n, 0));
+    const useReads = readTotal >= 20;
 
-    const message = await anthropic.messages.create({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 150,
-      messages: [{
-        role: "user",
-        content: `Based on peak order times for a restaurant (Africa/Lusaka timezone):
-${top}
+    const planFor = (d: number) => {
+      const cells = busy.filter((c) => c.d === d).sort((a, b) => b.n - a.n || a.h - b.h);
+      const peak = cells[0]?.h ?? 13;
+      const candidates = [peak - 3, peak - 2, peak - 1].filter((h) => h >= 8 && h <= 20);
+      let send = candidates.length ? candidates[1] ?? candidates[0] : Math.max(8, Math.min(20, peak - 2));
+      if (useReads && candidates.length) send = candidates.reduce((best, h) => (readsByHour[h] > readsByHour[best] ? h : best), send);
+      return { day: DAYS[d], dayIndex: d, peakHour: peak, sendHour: send };
+    };
 
-In 2-3 sentences, recommend the best day and time to send a WhatsApp campaign to maximise opens and redemptions. Be specific with day and time. Keep it conversational and actionable.`,
-      }],
+    const order = dayTotals.map((n, d) => ({ d, n })).sort((a, b) => b.n - a.n).filter((x) => x.n > 0);
+    const best = planFor(order[0].d);
+    const second = order[1] ? planFor(order[1].d) : null;
+    const confidence = events < 60 ? "low" : events < 200 ? "medium" : "high";
+    const topReadHour = useReads ? readsByHour.indexOf(Math.max(...readsByHour)) : null;
+
+    const message =
+      `Send on ${best.day} at ${hh(best.sendHour)} (${tzLabel}). ${best.day} is your busiest day and it peaks around ${hh(best.peakHour)}, ` +
+      `so the message lands while people are deciding where to eat.` +
+      (second ? ` Second choice: ${second.day} at ${hh(second.sendHour)}.` : "") +
+      (topReadHour != null ? ` Your customers read campaign messages most around ${hh(topReadHour)}.` : "");
+
+    return NextResponse.json({
+      ready: true, message, confidence, best, second, dayTotals, tz: t.tz,
+      basis: { checkins: t.checkins, orders: t.orders, reads: readTotal },
     });
-
-    const recommendation = (message.content[0] as any).text ?? "";
-    return NextResponse.json({ recommendation });
   } catch (e: any) {
     return NextResponse.json({ error: e.message ?? "Internal error" }, { status: 500 });
   }

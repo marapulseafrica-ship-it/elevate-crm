@@ -1,0 +1,3 @@
+-- Applied via migration "plans_menu_ai_improvements": plan_menu_item_limit + enforce_menu_item_limit (Starter 25 dishes),
+-- get_menu_item_performance (includes unsold dishes), get_campaign_timing_data (restaurant time zone, check-ins + orders + reads),
+-- get_revenue_by_segment rewritten to use the customer's visit number at the time of each order.

@@ -1,5 +1,7 @@
 "use client";
 
+import { friendlyDbError } from "@/lib/subscription";
+
 import { useState, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Card } from "@/components/ui/card";
@@ -30,7 +32,7 @@ const emptyForm = (): ItemForm => ({
   name: "", description: "", price: "", category_id: "", is_available: true, image_url: ""
 });
 
-export function MenuItemsTab({ currency = "ZMW", restaurantId, initialCategories, initialItems }: Props) {
+export function MenuItemsTab({ currency = "ZMW", restaurantId, initialCategories, initialItems, menuLimit = null }: Props & { menuLimit?: number | null }) {
   const supabase = createClient();
   const [categories, setCategories] = useState<MenuCategory[]>(initialCategories);
   const [items, setItems] = useState<MenuItem[]>(initialItems);
@@ -129,7 +131,12 @@ export function MenuItemsTab({ currency = "ZMW", restaurantId, initialCategories
     } else {
       const maxOrder = Math.max(0, ...items.map((i) => i.sort_order));
       const { data, error } = await supabase.from("menu_items").insert({ ...payload, sort_order: maxOrder + 1 }).select().single();
-      if (!error && data) setItems((prev) => [...prev, data as MenuItem]);
+      if (error) {
+        setSavingItem(false);
+        setError(friendlyDbError(error.message));
+        return;
+      }
+      if (data) setItems((prev) => [...prev, data as MenuItem]);
     }
     setSavingItem(false);
     setShowItemModal(false);
@@ -147,6 +154,16 @@ export function MenuItemsTab({ currency = "ZMW", restaurantId, initialCategories
 
   return (
     <div className="space-y-6">
+      {menuLimit != null && (
+        <div className={`rounded-lg px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-2 ${items.length >= menuLimit ? "bg-amber-50 border border-amber-200 text-amber-800" : "bg-slate-50 border text-slate-600"}`}>
+          <span>
+            <b>{items.length} of {menuLimit}</b> dishes used on the Starter plan.
+            {items.length >= menuLimit ? " Remove a dish or upgrade to add more." : ""}
+          </span>
+          <a href="/billing" className="font-semibold text-primary underline">Upgrade for an unlimited menu</a>
+        </div>
+      )}
+      {error && !showItemModal && <p className="text-sm text-red-600">{error}</p>}
       {/* Category manager */}
       <Card className="p-5 bg-white">
         <h3 className="font-semibold text-slate-900 mb-3">Categories</h3>

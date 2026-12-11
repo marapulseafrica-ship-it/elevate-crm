@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Sparkles, TrendingUp, TrendingDown, AlertTriangle, RefreshCw } from "lucide-react";
+import { Sparkles, TrendingUp, TrendingDown, Flame, RefreshCw, Ban } from "lucide-react";
 
 interface ItemStat {
   item_name: string;
@@ -16,7 +16,10 @@ interface InsightsData {
   recommendations: string;
   top: ItemStat[];
   slow: ItemStat[];
-  restock: string[];
+  unsold: string[];
+  sellingFast: string[];
+  totalDishes: number;
+  sampleOrders: number;
 }
 
 interface Props {
@@ -78,14 +81,29 @@ export function AiInsightsTab({ currency = "ZMW", restaurantId }: Props) {
 
       {data && (
         <>
-          {/* Restock alerts */}
-          {data.restock.length > 0 && (
-            <Card className="p-4 bg-amber-50 border-amber-200">
-              <div className="flex items-center gap-2 mb-2">
-                <AlertTriangle className="w-4 h-4 text-amber-600" />
-                <p className="text-sm font-semibold text-amber-800">Restock Soon</p>
+          <p className="text-xs text-slate-500">
+            Based on {data.sampleOrders} QR-menu order{data.sampleOrders === 1 ? "" : "s"} in the last 30 days across {data.totalDishes} dishes.
+            {data.sampleOrders > 0 && data.sampleOrders < 20 ? " Still a small sample — treat these as early signals." : ""}
+          </p>
+
+          {data.sellingFast.length > 0 && (
+            <Card className="p-4 bg-orange-50 border-orange-200">
+              <div className="flex items-center gap-2 mb-1">
+                <Flame className="w-4 h-4 text-orange-600" />
+                <p className="text-sm font-semibold text-orange-800">Selling fast this week</p>
               </div>
-              <p className="text-xs text-amber-700">High-demand items: {data.restock.join(", ")}</p>
+              <p className="text-xs text-orange-700">{data.sellingFast.join(", ")} — make sure the kitchen has enough.</p>
+            </Card>
+          )}
+
+          {data.unsold.length > 0 && (
+            <Card className="p-4 bg-slate-50 border-slate-200">
+              <div className="flex items-center gap-2 mb-1">
+                <Ban className="w-4 h-4 text-slate-500" />
+                <p className="text-sm font-semibold text-slate-700">Not ordered in 30 days ({data.unsold.length})</p>
+              </div>
+              <p className="text-xs text-slate-600">{data.unsold.slice(0, 15).join(", ")}{data.unsold.length > 15 ? ` and ${data.unsold.length - 15} more` : ""}</p>
+              <p className="text-[11px] text-slate-400 mt-1">Try one in a campaign offer, reprice it, or take it off the menu.</p>
             </Card>
           )}
 
@@ -118,7 +136,7 @@ export function AiInsightsTab({ currency = "ZMW", restaurantId }: Props) {
             <Card className="p-5 bg-white">
               <div className="flex items-center gap-2 mb-3">
                 <TrendingDown className="w-4 h-4 text-red-400" />
-                <h4 className="font-semibold text-sm text-slate-700">Slow Movers (30 days)</h4>
+                <h4 className="font-semibold text-sm text-slate-700">Lowest sellers (30 days)</h4>
               </div>
               <div className="space-y-2">
                 {data.slow.map((item, i) => (
